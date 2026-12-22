@@ -52,7 +52,7 @@ from dotenv import load_dotenv
 load_dotenv()
 DATABASES = {
     "default": {
-        "ENGINE": "django.db.backends.postgresal",
+        "ENGINE": "django.db.backends.postgresql",
         "NAME": os.environ.get("POSTGRES_DB", "corporate_is"),
         "USER": os.environ.get("POSTGRES_USER", "corporate_is"),
         "PASSWORD": os.environ.get("POSTGRES_PASSWORD", "corporate_is_password"),

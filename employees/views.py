@@ -17,6 +17,19 @@ class EmployeeViewSet(viewsets.ModelViewSet):
         logger.info("Employee list returned successfully")
         return response
 
+    def perform_create(self, serializer):
+        employee = serializer.save()
+        logger.info("Employee created: id=%s", employee.pk)
+
+    def perform_update(self, serializer):
+        employee = serializer.save()
+        logger.info("Employee updated: id=%s", employee.pk)
+
+    def perform_destroy(self, instance):
+        employee_id = instance.pk
+        instance.delete()
+        logger.info("Employee deleted: id=%s", employee_id)
+
 
 class DepartmentViewSet(viewsets.ModelViewSet):
     queryset = Department.objects.all()

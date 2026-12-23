@@ -44,6 +44,20 @@ class ApiTests(TestCase):
 
 
 class EmployeeQueryTests(TestCase):
+    def test_employee_changes_are_logged(self):
+        with self.assertLogs("employees.views", level="INFO") as captured:
+            created = self.client.post("/api/employees/", {
+                "full_name": "Тестовый сотрудник", "position": "Специалист",
+                "hired_at": "2026-01-15", "department": None,
+            }, content_type="application/json")
+            self.assertEqual(created.status_code, 201)
+            url = f"/api/employees/{created.json()['id']}/"
+            self.assertEqual(self.client.patch(url, '{"position":"Инженер"}', content_type="application/json").status_code, 200)
+            self.assertEqual(self.client.delete(url).status_code, 204)
+        messages = "\n".join(captured.output)
+        for action in ("created", "updated", "deleted"):
+            self.assertIn(f"Employee {action}: id=", messages)
+
     def test_employee_list_logs_application_event(self):
         with self.assertLogs("employees.views", level="INFO") as captured:
             response = self.client.get("/api/employees/")

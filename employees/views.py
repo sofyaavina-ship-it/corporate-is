@@ -5,7 +5,7 @@ from .serializers import DepartmentSerializer, EmployeeSerializer
 
 
 class EmployeeViewSet(viewsets.ModelViewSet):
-    queryset = Employee.objects.all()
+    queryset = Employee.objects.select_related("department")
     serializer_class = EmployeeSerializer
 
 

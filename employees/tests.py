@@ -41,3 +41,18 @@ class ApiTests(TestCase):
         self.assertEqual(self.client.patch(employee_url, {"position": "Ведущий менеджер"}, format="json").status_code, 200)
         self.assertEqual(self.client.delete(employee_url).status_code, 204)
         self.assertEqual(self.client.delete(department_url).status_code, 204)
+
+
+class EmployeeQueryTests(TestCase):
+    def test_employee_list_loads_departments_in_one_query(self):
+        department = Department.objects.create(name="Продажи")
+        Employee.objects.bulk_create([
+            Employee(full_name=f"Сотрудник {i}", position="Менеджер",
+                     hired_at="2026-01-15", department=department)
+            for i in range(5)
+        ])
+        with self.assertNumQueries(1):
+            response = self.client.get("/api/employees/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.json()), 5)
+        self.assertEqual(response.json()[0]["department_name"], "Продажи")

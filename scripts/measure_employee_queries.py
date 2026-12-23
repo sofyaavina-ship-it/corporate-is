@@ -1,5 +1,6 @@
 """Measure related department lookups for the employee list."""
 from pathlib import Path
+import re
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -21,10 +22,10 @@ from employees.models import Department, Employee
 from employees.serializers import EmployeeSerializer
 
 call_command("migrate", verbosity=0)
-department = Department.objects.create(name="Продажи")
+departments = [Department.objects.create(name=f"Отдел {i}") for i in range(1, 11)]
 Employee.objects.bulk_create([
-    Employee(full_name=f"Сотрудник {i}", position="Менеджер", hired_at="2026-01-15", department=department)
-    for i in range(1, 11)
+    Employee(full_name=f"Сотрудник {i}", position="Специалист", hired_at="2026-01-15", department=department)
+    for i, department in enumerate(departments, 1)
 ])
 
 with CaptureQueriesContext(connection) as before:
@@ -33,5 +34,9 @@ with CaptureQueriesContext(connection) as after:
     new_data = EmployeeSerializer(Employee.objects.select_related("department").order_by("id"), many=True).data
 assert old_data == new_data
 print(f"Employees: {len(new_data)}")
-print(f"Without select_related: {len(before)} SQL queries")
-print(f"With select_related: {len(after)} SQL queries")
+for label, queries in (("Without select_related", before), ("With select_related", after)):
+    sql = [query["sql"] for query in queries]
+    normalized = [re.sub(r"\b\d+\b", "?", statement) for statement in sql]
+    print(f"{label}: {len(sql)} SQL queries")
+    print(f"  Exact duplicates: {len(sql) - len(set(sql))}")
+    print(f"  Repeated patterns: {len(normalized) - len(set(normalized))}")

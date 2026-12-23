@@ -1,0 +1,7 @@
+Employees: 10
+Without select_related: 11 SQL queries
+  Exact duplicates: 0
+  Repeated patterns: 9
+With select_related: 1 SQL queries
+  Exact duplicates: 0
+  Repeated patterns: 0

@@ -88,6 +88,11 @@ LOGGING = {
         },
     },
     "loggers": {
+        "django": {
+            "handlers": ["console"],
+            "level": "INFO",
+            "propagate": False,
+        },
         "employees": {
             "handlers": ["console"],
             "level": LOG_LEVEL,

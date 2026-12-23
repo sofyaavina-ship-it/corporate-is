@@ -55,8 +55,13 @@ class EmployeeQueryTests(TestCase):
             self.assertEqual(self.client.patch(url, '{"position":"Инженер"}', content_type="application/json").status_code, 200)
             self.assertEqual(self.client.delete(url).status_code, 204)
         messages = "\n".join(captured.output)
-        for action in ("created", "updated", "deleted"):
-            self.assertIn(f"Employee {action}: id=", messages)
+
+        self.assertIn("Employee created:", messages)
+        self.assertIn("(id=", messages)
+
+        self.assertIn("Employee updated: id=", messages)
+
+        self.assertIn("Employee deleted:", messages)
 
     def test_employee_list_logs_application_event(self):
         with self.assertLogs("employees.views", level="INFO") as captured:

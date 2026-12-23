@@ -19,16 +19,25 @@ class EmployeeViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         employee = serializer.save()
-        logger.info("Employee created: id=%s", employee.pk)
+        logger.info(
+            "Employee created: %s (id=%s), user=%s",
+            employee.full_name,
+            employee.pk,
+            self.request.user,
+        )
 
     def perform_update(self, serializer):
         employee = serializer.save()
         logger.info("Employee updated: id=%s", employee.pk)
 
     def perform_destroy(self, instance):
-        employee_id = instance.pk
+        logger.warning(
+            "Employee deleted: %s (id=%s), user=%s",
+            instance.full_name,
+            instance.pk,
+            self.request.user,
+        )
         instance.delete()
-        logger.info("Employee deleted: id=%s", employee_id)
 
 
 class DepartmentViewSet(viewsets.ModelViewSet):

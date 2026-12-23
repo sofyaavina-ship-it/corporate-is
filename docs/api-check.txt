@@ -1,0 +1,19 @@
+API verification. Database: isolated SQLite in memory.
+POST /api/departments/ -> 201
+{"id":1,"name":"Продажи","description":"Отдел продаж"}
+GET /api/departments/ -> 200
+[{"id":1,"name":"Продажи","description":"Отдел продаж"}]
+GET /api/departments/1/ -> 200
+{"id":1,"name":"Продажи","description":"Отдел продаж"}
+PATCH /api/departments/1/ -> 200
+{"id":1,"name":"Продажи","description":"Отдел CRM"}
+POST /api/employees/ -> 201
+{"id":1,"full_name":"Анна Иванова","position":"Менеджер","hired_at":"2026-09-15","department":1}
+GET /api/employees/ -> 200
+[{"id":1,"full_name":"Анна Иванова","position":"Менеджер","hired_at":"2026-09-15","department":1}]
+GET /api/employees/1/ -> 200
+{"id":1,"full_name":"Анна Иванова","position":"Менеджер","hired_at":"2026-09-15","department":1}
+PATCH /api/employees/1/ -> 200
+{"id":1,"full_name":"Анна Иванова","position":"Ведущий менеджер","hired_at":"2026-09-15","department":1}
+DELETE /api/employees/1/ -> 204
+DELETE /api/departments/1/ -> 204

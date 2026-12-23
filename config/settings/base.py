@@ -21,6 +21,7 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "rest_framework",
     "employees",
+    "accounts",
 ]
 
 MIDDLEWARE = [
@@ -95,3 +96,5 @@ LOGGING = {
     },
     "root": {"handlers": ["console"], "level": "WARNING"},
 }
+
+AUTH_USER_MODEL = "accounts.User"

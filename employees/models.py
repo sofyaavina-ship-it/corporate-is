@@ -18,6 +18,7 @@ class Employee(models.Model):
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
+        related_name="employees",
     )
 
     def __str__(self):

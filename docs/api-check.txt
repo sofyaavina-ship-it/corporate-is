@@ -1,4 +1,4 @@
-API verification. Database: isolated SQLite in memory.
+HTTP API verification. Database: isolated SQLite in memory.
 POST /api/departments/ -> 201
 {"id":1,"name":"Продажи","description":"Отдел продаж"}
 GET /api/departments/ -> 200

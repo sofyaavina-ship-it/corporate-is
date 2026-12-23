@@ -1,0 +1,37 @@
+"""Measure related department lookups for the employee list."""
+from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from config import settings as project_settings
+from django.conf import settings
+
+values = {k: v for k, v in vars(project_settings).items() if k.isupper()}
+values["DATABASES"] = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": ":memory:"}}
+settings.configure(**values)
+
+import django
+django.setup()
+
+from django.core.management import call_command
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
+from employees.models import Department, Employee
+from employees.serializers import EmployeeSerializer
+
+call_command("migrate", verbosity=0)
+department = Department.objects.create(name="Продажи")
+Employee.objects.bulk_create([
+    Employee(full_name=f"Сотрудник {i}", position="Менеджер", hired_at="2026-01-15", department=department)
+    for i in range(1, 11)
+])
+
+with CaptureQueriesContext(connection) as before:
+    old_data = EmployeeSerializer(Employee.objects.order_by("id"), many=True).data
+with CaptureQueriesContext(connection) as after:
+    new_data = EmployeeSerializer(Employee.objects.select_related("department").order_by("id"), many=True).data
+assert old_data == new_data
+print(f"Employees: {len(new_data)}")
+print(f"Without select_related: {len(before)} SQL queries")
+print(f"With select_related: {len(after)} SQL queries")

@@ -53,3 +53,26 @@ Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8002/api/departments/ -Cont
 При успешной выдаче списка сотрудников приложение записывает событие уровня INFO в консоль. При работе в Docker сообщения доступны через `docker compose logs web`. Тест `test_employee_list_logs_application_event` проверяет появление события.
 
 При создании, изменении и удалении сотрудника в журнал записываются тип действия и ID записи. Имя сотрудника в журнал не попадает. Уровень сообщений приложения задаётся переменной `LOG_LEVEL`, по умолчанию используется `INFO`. Проверка этих событий находится в `test_employee_changes_are_logged`.
+
+
+## Настройки Django (лабораторная №3, часть 1)
+
+Настройки разделены на `config/settings/base.py`, `dev.py` и `prod.py`. Команды через `manage.py` по умолчанию используют dev, WSGI/ASGI — prod. Для явного выбора окружения используйте `--settings=config.settings.prod`.
+
+Перед запуском скопируйте `.env.example` в `.env`, задайте уникальный секретный ключ и пароль PostgreSQL. Сгенерировать ключ можно командой:
+
+```powershell
+python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"
+```
+
+В `.env` задаются `SECRET_KEY`, `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `DATABASE_URL`, `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`, `DB_CONN_MAX_AGE` и `LOG_LEVEL`. Файл `.env` не коммитится. Для Docker Compose база доступна приложению по имени хоста `db`; локально используйте `localhost` в `DATABASE_URL`.
+
+Проверки после настройки локального окружения:
+
+```powershell
+python manage.py check
+python manage.py check --deploy --settings=config.settings.prod
+python manage.py diffsettings
+```
+
+Продакшен-настройки включают HTTPS redirect, secure cookies и HSTS. Перед реальным развёртыванием домены в `ALLOWED_HOSTS` и `CSRF_TRUSTED_ORIGINS` должны соответствовать инфраструктуре с HTTPS-прокси. В учебной конфигурации для HSTS preload задан годовой срок; не включайте preload на домене, пока не убедитесь, что все поддомены постоянно обслуживаются по HTTPS.

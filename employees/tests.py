@@ -44,6 +44,12 @@ class ApiTests(TestCase):
 
 
 class EmployeeQueryTests(TestCase):
+    def test_employee_list_logs_application_event(self):
+        with self.assertLogs("employees.views", level="INFO") as captured:
+            response = self.client.get("/api/employees/")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("Employee list returned successfully", captured.output[0])
+
     def test_employee_list_loads_departments_in_one_query(self):
         department = Department.objects.create(name="Продажи")
         Employee.objects.bulk_create([

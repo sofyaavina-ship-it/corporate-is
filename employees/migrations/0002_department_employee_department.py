@@ -18,6 +18,6 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name="employee",
             name="department",
-            field=models.ForeignKey(blank=True, null=True, on_delete=models.SET_NULL, to="employees.department"),
+            field=models.ForeignKey(blank=True, null=True, on_delete=models.SET_NULL, related_name="employees", to="employees.department"),
         ),
     ]

@@ -87,6 +87,7 @@ LOGGING = {
         "console": {"class": "logging.StreamHandler", "formatter": "standard"},
     },
     "loggers": {
-        "employees": {"handlers": ["console"], "level": "INFO", "propagate": False},
+        "employees": {"handlers": ["console"], "level": os.environ.get("LOG_LEVEL", "INFO"), "propagate": False},
     },
+    "root": {"handlers": ["console"], "level": "WARNING"},
 }

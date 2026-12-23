@@ -6,14 +6,18 @@
 
 Учёт сотрудников организации: хранение ФИО, должности и даты приёма на работу.
 
-## Запуск (после установки зависимостей и Docker)
+## Запуск
 
-1. Создать виртуальное окружение и установить зависимости:
-   `python -m venv venv`
-   `pip install -r requirements.txt`
-2. Создать локальный `.env` по образцу `.env.example`.
-3. Запустить PostgreSQL: `docker compose up -d`.
-4. Выполнить миграции: `python manage.py migrate`.
-5. Создать администратора: `python manage.py createsuperuser`.
-6. Запустить Django: `python manage.py runserver`.
-7. Открыть `http://127.0.0.1:8000/admin/`.
+Для запуска нужен Docker с поддержкой Compose. Команды выполняются в папке проекта.
+
+```powershell
+docker compose up -d --build web
+docker compose exec web python manage.py migrate
+docker compose exec web python manage.py createsuperuser
+```
+
+Открыть http://127.0.0.1:8002/admin/ и войти в административную панель.
+
+Для проверки состояния сервисов выполнить `docker compose ps`.
+
+Для остановки выполнить `docker compose down`.

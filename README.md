@@ -55,6 +55,45 @@ Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/departments/ -Cont
 При создании, изменении и удалении сотрудника в журнал записываются тип действия и ID записи. Имя сотрудника в журнал не попадает. Уровень сообщений приложения задаётся переменной `LOG_LEVEL`, по умолчанию используется `INFO`. Проверка этих событий находится в `test_employee_changes_are_logged`.
 
 
+## Лабораторная №5: каталог интернет-магазина
+
+Каталог добавлен в существующий проект рядом с CRM. Он использует PostgreSQL, общую модель `accounts.User`, дерево категорий, карточки товаров со скидками, отзывы и REST API.
+
+### Запуск и демонстрационные данные
+
+```powershell
+docker compose up -d --build
+docker compose exec web python manage.py migrate
+docker compose exec web python manage.py seed_catalog --images
+```
+
+Повторный запуск команды обновляет те же записи и не добавляет дубликаты. Загруженные изображения и собранные статические файлы остаются локальными и не попадают в Git.
+
+### Возможности
+
+- витрина `/` с категориями, пагинацией, диапазоном цен, наличием, скидкой и сортировкой;
+- поиск PostgreSQL `websearch_to_tsquery` с русским словарём, `GeneratedField` типа `tsvector` и GIN-индексом;
+- подсказки при опечатках через `pg_trgm` и `TrigramWordSimilarity`;
+- регистрация покупателя по `/accounts/signup/`, вход и выход через POST;
+- отзывы с ограничением «один отзыв на товар от одного пользователя» и рейтингом только по опубликованным отзывам;
+- API категорий `/api/catalog/categories/`, списка товаров `/api/catalog/products/` и отзывов `/api/catalog/products/<slug>/reviews/`.
+
+Примеры поиска: `/?q=ноутбуки` находит товары «Ноутбук», а `/?q=наушнеки` показывает подсказки для четырёх моделей наушников. API каталога использует тот же `ProductFilter`, что и HTML-витрина.
+
+### Проверки ЛР5
+
+```powershell
+docker compose exec web python manage.py check
+docker compose exec web python manage.py makemigrations --check --dry-run
+docker compose exec web python manage.py test catalog --verbosity 1
+docker compose exec web python manage.py test --verbosity 1
+```
+
+На PostgreSQL выполнены 12 тестов каталога и 17 тестов всего проекта. В тесте витрины проверяется постоянное число из четырёх SQL-запросов, включая фильтр категории и наличия. Структура таблицы и индексы сохранены в [docs/lab5-schema.txt](docs/lab5-schema.txt).
+
+Pull Request ЛР5: [#10 — feature/catalog](https://github.com/sofyaavina-ship-it/corporate-is/pull/10). Он открыт поверх ветки ЛР4 `feature/docker-dev`, чтобы содержать только изменения каталога; после слияния PR #9 его можно retarget в `develop`.
+
+
 ## Настройки Django (лабораторная №3, часть 1)
 
 Настройки разделены на `config/settings/base.py`, `dev.py` и `prod.py`. Команды через `manage.py` по умолчанию используют dev, WSGI/ASGI — prod. Для явного выбора окружения используйте `--settings=config.settings.prod`.

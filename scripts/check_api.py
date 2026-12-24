@@ -1,25 +1,26 @@
 """Exercise the API over HTTP using an isolated in-memory database."""
+
 import json
 import sys
 import threading
+from importlib import import_module
 from pathlib import Path
 from urllib.request import Request, urlopen
 from wsgiref.simple_server import WSGIRequestHandler, make_server
 
+import django
+from django.conf import settings
+from django.core.management import call_command
+from django.core.wsgi import get_wsgi_application
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from config import settings as project_settings
-from django.conf import settings
+project_settings = import_module("config.settings.dev")
 
 values = {k: v for k, v in vars(project_settings).items() if k.isupper()}
 values["DATABASES"] = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": ":memory:"}}
 settings.configure(**values)
-
-import django
 django.setup()
-
-from django.core.management import call_command
-from django.core.wsgi import get_wsgi_application
 
 call_command("migrate", verbosity=0)
 
@@ -36,7 +37,9 @@ errors = []
 
 def request(method, path, expected, data=None):
     body = json.dumps(data, ensure_ascii=False).encode("utf-8") if data is not None else None
-    req = Request(base + path, data=body, method=method, headers={"Content-Type": "application/json"})
+    req = Request(
+        base + path, data=body, method=method, headers={"Content-Type": "application/json"}
+    )
     with urlopen(req, timeout=15) as response:
         status = response.status
         content = response.read().decode("utf-8")
@@ -51,15 +54,24 @@ def request(method, path, expected, data=None):
 def exercise():
     try:
         print("HTTP API verification. Database: isolated SQLite in memory.")
-        department = request("POST", "/api/departments/", 201, {"name": "Продажи", "description": "Отдел продаж"})
+        department = request(
+            "POST", "/api/departments/", 201, {"name": "Продажи", "description": "Отдел продаж"}
+        )
         department_url = f"/api/departments/{department['id']}/"
         request("GET", "/api/departments/", 200)
         request("GET", department_url, 200)
         request("PATCH", department_url, 200, {"description": "Отдел CRM"})
-        employee = request("POST", "/api/employees/", 201, {
-            "full_name": "Анна Иванова", "position": "Менеджер",
-            "hired_at": "2026-09-15", "department": department["id"],
-        })
+        employee = request(
+            "POST",
+            "/api/employees/",
+            201,
+            {
+                "full_name": "Анна Иванова",
+                "position": "Менеджер",
+                "hired_at": "2026-09-15",
+                "department": department["id"],
+            },
+        )
         employee_url = f"/api/employees/{employee['id']}/"
         request("GET", "/api/employees/", 200)
         request("GET", employee_url, 200)

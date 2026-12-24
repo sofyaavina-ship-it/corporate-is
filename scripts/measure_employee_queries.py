@@ -1,37 +1,51 @@
 """Measure related department lookups for the employee list."""
-from pathlib import Path
+
 import re
 import sys
+from importlib import import_module
+from pathlib import Path
+
+import django
+from django.conf import settings
+from django.core.management import call_command
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from config import settings as project_settings
-from django.conf import settings
+project_settings = import_module("config.settings.dev")
 
 values = {k: v for k, v in vars(project_settings).items() if k.isupper()}
 values["DATABASES"] = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": ":memory:"}}
 settings.configure(**values)
-
-import django
 django.setup()
 
-from django.core.management import call_command
-from django.db import connection
-from django.test.utils import CaptureQueriesContext
-from employees.models import Department, Employee
-from employees.serializers import EmployeeSerializer
+models = import_module("employees.models")
+serializers = import_module("employees.serializers")
+Department = models.Department
+Employee = models.Employee
+EmployeeSerializer = serializers.EmployeeSerializer
 
 call_command("migrate", verbosity=0)
 departments = [Department.objects.create(name=f"Отдел {i}") for i in range(1, 11)]
-Employee.objects.bulk_create([
-    Employee(full_name=f"Сотрудник {i}", position="Специалист", hired_at="2026-01-15", department=department)
-    for i, department in enumerate(departments, 1)
-])
+Employee.objects.bulk_create(
+    [
+        Employee(
+            full_name=f"Сотрудник {i}",
+            position="Специалист",
+            hired_at="2026-01-15",
+            department=department,
+        )
+        for i, department in enumerate(departments, 1)
+    ]
+)
 
 with CaptureQueriesContext(connection) as before:
     old_data = EmployeeSerializer(Employee.objects.order_by("id"), many=True).data
 with CaptureQueriesContext(connection) as after:
-    new_data = EmployeeSerializer(Employee.objects.select_related("department").order_by("id"), many=True).data
+    new_data = EmployeeSerializer(
+        Employee.objects.select_related("department").order_by("id"), many=True
+    ).data
 assert old_data == new_data
 print(f"Employees: {len(new_data)}")
 for label, queries in (("Without select_related", before), ("With select_related", after)):

@@ -12,15 +12,15 @@ docker compose exec web python manage.py migrate
 docker compose exec web python manage.py createsuperuser
 ```
 
-Административная панель доступна по адресу http://127.0.0.1:8002/admin/ .
+Административная панель доступна по адресу http://127.0.0.1:8003/admin/ .
 Если администратор уже создан, повторно создавать его не нужно.
 
 ## REST API
 
 Списки и создание объектов
 
-- http://127.0.0.1:8002/api/departments/
-- http://127.0.0.1:8002/api/employees/
+- http://127.0.0.1:8003/api/departments/
+- http://127.0.0.1:8003/api/employees/
 
 Для просмотра, изменения и удаления одного объекта добавить его ID к адресу, например `/api/employees/1/`.
 
@@ -28,7 +28,7 @@ docker compose exec web python manage.py createsuperuser
 
 ```powershell
 $body = @{name="Продажи"; description="Отдел продаж"} | ConvertTo-Json
-Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8002/api/departments/ -ContentType "application/json; charset=utf-8" -Body ([System.Text.Encoding]::UTF8.GetBytes($body))
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8003/api/departments/ -ContentType "application/json; charset=utf-8" -Body ([System.Text.Encoding]::UTF8.GetBytes($body))
 ```
 
 В ответе будет ID отдела. Его можно передать в поле `department` при создании сотрудника. Для частичного изменения используйте PATCH, для удаления — DELETE.
@@ -141,3 +141,11 @@ python manage.py diffsettings
 Количество запросов на странице сократилось на 75%, время выполнения —
 примерно на 71,3%. Указано общее число SQL-запросов страницы,
 а не только запросов к таблице сотрудников.
+
+## Разработка в Docker
+
+Код подключён через bind mount. PostgreSQL хранит данные в томе pgdata. Сервис web обращается к базе по имени db в сети Compose.
+
+После запуска `docker compose up -d --build` выполните `docker compose exec web python manage.py migrate`, затем `docker compose exec web python manage.py test`. Состояние показывает `docker compose ps`.
+
+Для проверки оформления установите зависимости из requirements/dev.txt и запустите `ruff check .` и `pre-commit run --all-files`.

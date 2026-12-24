@@ -91,6 +91,8 @@ docker compose exec web python manage.py test --verbosity 1
 
 На PostgreSQL выполнены 12 тестов каталога и 17 тестов всего проекта. В тесте витрины проверяется постоянное число из четырёх SQL-запросов, включая фильтр категории и наличия. Структура таблицы и индексы сохранены в [docs/lab5-schema.txt](docs/lab5-schema.txt).
 
+Pull Request ЛР5: [#10 — feature/catalog](https://github.com/sofyaavina-ship-it/corporate-is/pull/10). Он открыт поверх ветки ЛР4 `feature/docker-dev`, чтобы содержать только изменения каталога; после слияния PR #9 его можно retarget в `develop`.
+
 
 ## Настройки Django (лабораторная №3, часть 1)
 

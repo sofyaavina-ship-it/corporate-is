@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Сравнение товаров{% endblock %}
+{% block content %}
+<h1 class="h3">Сравнение товаров</h1>
+{% if products %}
+  <div class="table-responsive">
+    <table class="table table-bordered align-middle">
+      <thead><tr><th>Параметр</th>
+        {% for product in products %}
+          <th>
+            <a href="{{ product.get_absolute_url }}">{{ product.name }}</a>
+            <form method="post" action="{% url 'catalog:compare_remove' product.pk %}">
+              {% csrf_token %}<button class="btn btn-sm btn-link text-danger px-0">Убрать</button>
+            </form>
+          </th>
+        {% endfor %}
+      </tr></thead>
+      <tbody>{% for row in rows %}
+        <tr><th>{{ row.label }}</th>
+          {% for value in row.values %}<td class="{% if row.differs %}table-warning fw-semibold{% endif %}">{{ value }}</td>{% endfor %}
+        </tr>
+      {% endfor %}</tbody>
+    </table>
+  </div>
+{% else %}
+  <p>Добавьте товары из каталога, чтобы сравнить их.</p>
+{% endif %}
+<a class="btn btn-outline-primary" href="{% url 'catalog:product_list' %}">Вернуться в каталог</a>
+{% endblock %}

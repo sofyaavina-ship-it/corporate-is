@@ -86,6 +86,7 @@ class Product(models.Model):
     slug = models.SlugField("Адрес в URL", max_length=200, unique=True)
     sku = models.CharField("Артикул", max_length=32, unique=True)
     description = models.TextField("Описание", blank=True)
+    specifications = models.JSONField("Характеристики", default=dict, blank=True)
     price = models.DecimalField("Цена", max_digits=10, decimal_places=2)
     old_price = models.DecimalField(
         "Старая цена", max_digits=10, decimal_places=2, null=True, blank=True

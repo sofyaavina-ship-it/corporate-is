@@ -26,6 +26,11 @@
         <button class="btn btn-success text-nowrap">В корзину</button>
       </form>
     {% endif %}
+    <form method="post" action="{% url 'catalog:compare_add' product.pk %}" class="mb-3">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ request.path }}">
+      <button class="btn btn-outline-secondary">Добавить к сравнению</button>
+    </form>
     <p>{{ product.description|linebreaksbr }}</p>
   </div>
 </div>

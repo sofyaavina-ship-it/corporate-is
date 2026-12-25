@@ -10,6 +10,7 @@
     "typecheck": "tsc -b",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "e2e": "playwright test",
     "test:watch": "vitest",
     "preview": "vite preview",
     "api:types": "npx --yes openapi-typescript@7.13.0 http://localhost:8000/api/schema/ -o src/api/schema.d.ts"
@@ -38,6 +39,7 @@
     "jsdom": "^31.3.0",
     "msw": "^3.0.13",
     "oxlint": "^1.98.0",
+    "rollup-plugin-visualizer": "^7.3.0",
     "typescript": "~7.1.2",
     "vite": "^8.4.5",
     "vitest": "^5.1.2"

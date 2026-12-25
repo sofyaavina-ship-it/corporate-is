@@ -14,12 +14,7 @@ import { ApiError } from './api/client'
 import { queryClient } from './queryClient'
 import { CartPage } from './pages/CartPage'
 import { CatalogPage } from './pages/CatalogPage'
-import { CheckoutPage } from './pages/CheckoutPage'
-import { LoginPage } from './pages/LoginPage'
-import { OrderDetailPage } from './pages/OrderDetailPage'
-import { OrdersPage } from './pages/OrdersPage'
 import { ProductPage } from './pages/ProductPage'
-import { RegisterPage } from './pages/RegisterPage'
 import { formatPrice } from './lib/format'
 import './index.css'
 
@@ -29,8 +24,8 @@ function Layout() {
   const cart = useCart()
   return <><header className="topbar"><Link className="brand" to="/">CORPORATE<span>IS</span></Link><nav aria-label="Основное меню">
     <NavLink to="/cart">Корзина{cart.count > 0 && `: ${cart.count} шт. на ${formatPrice(cart.total)}`}</NavLink>
-    {me ? <><NavLink to="/orders">Мои заказы</NavLink>{me.is_manager && <NavLink to="/manager/orders">Заказы магазина</NavLink>}<span>{me.username}</span><button className="secondary" onClick={() => { logout(); navigate('/') }}>Выйти</button></> : <NavLink to="/login">Войти</NavLink>}
-  </nav></header><Outlet /><footer>Corporate Store · каталог товаров</footer></>
+    {me ? <><NavLink to="/orders">Мои заказы</NavLink>{me.is_manager && <NavLink to="/manager/orders">Заказы магазина</NavLink>}<span>{me.username}</span><button className="secondary" onClick={() => { logout(); navigate('/') }}>Выйти</button></> : <NavLink to="/login" onMouseEnter={() => { void import('./pages/LoginPage') }}>Войти</NavLink>}
+  </nav></header><Outlet /><footer>Corporate Store · каталог товаров · Версия {import.meta.env.VITE_APP_VERSION ?? 'dev'}</footer></>
 }
 function RouteError() {
   const error = useRouteError()
@@ -42,14 +37,14 @@ function HydrateFallback() { return <main className="detail-loading">Загру�
 const router = createBrowserRouter([{ element: <Layout />, ErrorBoundary: RouteError, HydrateFallback, children: [
   { path: '/', loader: ({ request }) => Promise.all([queryClient.ensureQueryData(categoriesQuery()), queryClient.ensureQueryData(productsQuery(new URL(request.url).search.slice(1)))]), Component: CatalogPage },
   { path: '/products/:slug', loader: ({ params }) => Promise.all([queryClient.ensureQueryData(productQuery(params.slug!)), queryClient.ensureQueryData(reviewsQuery(params.slug!)), queryClient.ensureQueryData(categoriesQuery())]), Component: ProductPage },
-  { path: '/login', Component: LoginPage },
-  { path: '/register', Component: RegisterPage },
+  { path: '/login', lazy: async () => ({ Component: (await import('./pages/LoginPage')).LoginPage }) },
+  { path: '/register', lazy: async () => ({ Component: (await import('./pages/RegisterPage')).RegisterPage }) },
   { path: '/cart', Component: CartPage },
-  { path: '/checkout', loader: ({ request }) => requireUser(request), Component: CheckoutPage },
-  { path: '/orders', loader: ({ request }) => requireUser(request), Component: OrdersPage },
-  { path: '/orders/:id', loader: async ({ request, params }) => { await requireUser(request); return queryClient.ensureQueryData(orderQuery(Number(params.id))) }, Component: OrderDetailPage },
+  { path: '/checkout', loader: ({ request }) => requireUser(request), lazy: async () => ({ Component: (await import('./pages/CheckoutPage')).CheckoutPage }) },
+  { path: '/orders', loader: ({ request }) => requireUser(request), lazy: async () => ({ Component: (await import('./pages/OrdersPage')).OrdersPage }) },
+  { path: '/orders/:id', loader: async ({ request, params }) => { await requireUser(request); return queryClient.ensureQueryData(orderQuery(Number(params.id))) }, lazy: async () => ({ Component: (await import('./pages/OrderDetailPage')).OrderDetailPage }) },
   { path: '/manager/orders', loader: ({ request }) => requireManager(request), lazy: async () => ({ Component: (await import('./pages/ManagerOrdersPage')).ManagerOrdersPage }) },
   { path: '*', element: <main className="notice"><h1>Страница не найдена</h1><Link to="/">Вернуться в каталог</Link></main> },
 ]}])
 
-createRoot(document.getElementById('root')!).render(<StrictMode><QueryClientProvider client={queryClient}><RouterProvider router={router} /><ReactQueryDevtools initialIsOpen={false} /></QueryClientProvider></StrictMode>)
+createRoot(document.getElementById('root')!).render(<StrictMode><QueryClientProvider client={queryClient}><RouterProvider router={router} />{import.meta.env.DEV && <ReactQueryDevtools initialIsOpen={false} />}</QueryClientProvider></StrictMode>)

@@ -50,6 +50,11 @@ class CatalogTestCase(TestCase):
 
 
 class SearchAndFilterTests(CatalogTestCase):
+    def test_api_suggests_product_for_search_typo(self):
+        response = self.client.get("/api/catalog/suggest/", {"q": "ноутбк"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["suggestions"][0]["slug"], "lenovo")
+
     def test_search_understands_russian_word_forms(self):
         found = Product.objects.search("ноутбуки")
         self.assertQuerySetEqual(found, [self.laptop])

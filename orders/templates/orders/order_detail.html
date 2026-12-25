@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Заказ №{{ order.pk }}{% endblock %}
+{% block content %}
+<h1 class="h3">Заказ №{{ order.pk }}</h1>
+<p>Статус: {{ order.get_status_display }} · Итого: {{ order.total|floatformat:"2g" }} ₽</p>
+<h2 class="h5">Состав заказа</h2><ul>{% for item in order.items.all %}<li>{{ item.product_name }} × {{ item.quantity }} — {{ item.total|floatformat:"2g" }} ₽</li>{% endfor %}</ul>
+<h2 class="h5">История статусов</h2><ul>{% for event in order.history.all %}<li>{{ event.created_at|date:"d.m.Y H:i" }} — {{ event.get_from_status_display|default:"Создан" }} → {{ event.get_to_status_display }}{% if event.comment %} ({{ event.comment }}){% endif %}</li>{% endfor %}</ul>
+{% if order.can_be_cancelled_by_customer %}<form method="post" action="{% url 'orders:cancel' order.pk %}">{% csrf_token %}<button class="btn btn-outline-danger">Отменить заказ</button></form>{% endif %}
+{% endblock %}

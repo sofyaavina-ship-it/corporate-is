@@ -7,6 +7,8 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/", include("employees.urls")),
     path("api/catalog/", include("catalog.api")),
+    path("cart/", include("cart.urls")),
+    path("orders/", include("orders.urls")),
     path("accounts/", include("accounts.urls")),
     path("accounts/", include("django.contrib.auth.urls")),
     path("", include("catalog.urls")),

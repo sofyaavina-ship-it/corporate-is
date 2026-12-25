@@ -93,6 +93,26 @@ docker compose exec web python manage.py test --verbosity 1
 
 Pull Request ЛР5: [#10 — feature/catalog](https://github.com/sofyaavina-ship-it/corporate-is/pull/10). Он открыт поверх ветки ЛР4 `feature/docker-dev`, чтобы содержать только изменения каталога; после слияния PR #9 его можно retarget в `develop`.
 
+## Прод-подобный стенд (лабораторная №7)
+
+Dev-образ и production-образ собираются из одного многоэтапного `Dockerfile`. Для стенда подготовьте отдельные секреты и сертификат:
+
+```powershell
+Copy-Item .env.prod.example .env.prod
+New-Item -ItemType Directory -Force nginx\certs
+& 'C:\Program Files\Git\usr\bin\openssl.exe' req -x509 -nodes -newkey rsa:2048 -days 365 -keyout nginx\certs\localhost.key -out nginx\certs\localhost.crt -subj '/CN=localhost' -addext 'subjectAltName=DNS:localhost,IP:127.0.0.1'
+```
+
+Замените `SECRET_KEY` и `POSTGRES_PASSWORD` уникальными значениями для стенда. Создайте `nginx/certs/localhost.crt` и `localhost.key` для `localhost`, затем запустите:
+
+```powershell
+docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
+```
+
+Сервисы запускаются в порядке `db` → `migrate` → `web` → `nginx`; Mailpit стенда доступен на порту 8026. Стенд открывается по `https://localhost`, а HTTP перенаправляется на HTTPS. Браузер покажет предупреждение для самоподписанного локального сертификата. Проверка приложения и базы: `https://localhost/healthz/`.
+
+Не добавляйте `.env.prod`, `nginx/certs/` и `backups/` в Git. Версия стенда задаётся через `APP_VERSION` в `.env.prod` и записывается в ответ `/healthz/`.
+
 
 ## Настройки Django (лабораторная №3, часть 1)
 

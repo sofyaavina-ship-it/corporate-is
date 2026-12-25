@@ -2,6 +2,8 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from rest_framework.test import APIClient
 
+from config import __version__
+
 from .models import Department, Employee
 
 
@@ -25,6 +27,11 @@ class ApiTests(TestCase):
         self.client = APIClient()
         self.user = get_user_model().objects.create_superuser("api-admin", password="pass12345")
         self.client.force_authenticate(self.user)
+
+    def test_healthz_reports_the_application_version(self):
+        response = self.client.get("/healthz/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"status": "ok", "version": __version__})
 
     def test_department_and_employee_crud(self):
         department = self.client.post(

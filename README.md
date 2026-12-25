@@ -113,6 +113,31 @@ docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
 
 Не добавляйте `.env.prod`, `nginx/certs/` и `backups/` в Git. Версия стенда задаётся через `APP_VERSION` в `.env.prod` и записывается в ответ `/healthz/`.
 
+## React SPA: вход, корзина и заказы (лабораторная №9)
+
+Frontend запускается в dev через Vite на `http://localhost:5173`, API остаётся в Django. Схема OpenAPI доступна по `/api/schema/`, интерактивная документация — `/api/docs/`.
+
+- регистрация и JWT вход: `/api/auth/register/`, `/api/auth/token/`; профиль и роль: `/api/auth/me/`;
+- гостевая корзина хранится в localStorage с версией формата и переносится в серверную при входе;
+- личный кабинет `/orders` показывает заказы постранично, `/orders/<id>` — состав и историю;
+- менеджерский раздел `/manager/orders` показывает только разрешённые сервером переходы статусов; отмена требует комментарий;
+- на странице товара вошедший пользователь может поставить оценку и оставить один отзыв.
+
+Проверки ЛР9:
+
+```powershell
+docker compose exec web python manage.py check
+docker compose exec web python manage.py test --settings=config.settings.test
+docker compose exec web python manage.py spectacular --validate --fail-on-warn
+docker compose exec frontend npm run typecheck
+docker compose exec frontend npm run lint
+docker compose exec frontend npm test
+docker compose exec frontend npm run test:e2e
+docker compose exec frontend npm run build
+```
+
+Playwright e2e использует Chromium и проверяет перенос корзины, оформление заказа, действие менеджера и отказ покупателю в доступе к менеджерскому разделу.
+
 
 ## Настройки Django (лабораторная №3, часть 1)
 

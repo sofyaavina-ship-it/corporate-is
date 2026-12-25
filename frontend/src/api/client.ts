@@ -1,27 +1,88 @@
-import createClient from 'openapi-fetch'
-import type { paths } from './schema'
+import createClient, { type Middleware } from 'openapi-fetch'
+import type { components, paths } from './schema'
+import { tokens } from '../auth/tokens'
 
-export const api = createClient<paths>({ baseUrl: window.location.origin, fetch: request => fetch(request) })
-
-export type Category = import('./schema').components['schemas']['Category']
-export type Product = import('./schema').components['schemas']['Product']
-export type ProductPage = import('./schema').components['schemas']['PaginatedProductList']
-export type Review = import('./schema').components['schemas']['Review']
+export type Category = components['schemas']['Category']
+export type Product = components['schemas']['Product']
+export type ProductPage = components['schemas']['PaginatedProductList']
+export type Review = components['schemas']['Review']
+export type Me = components['schemas']['Me']
+export type Cart = components['schemas']['Cart']
+export type CartItem = components['schemas']['CartItem']
+export type Order = components['schemas']['Order']
+export type OrderStatus = components['schemas']['OrderStatusEnum']
+export type CheckoutRequest = components['schemas']['CheckoutRequest']
 
 export class ApiError extends Error {
   status: number
-  constructor(status: number, message: string) {
+  fields: Record<string, string[]>
+  constructor(status: number, message: string, fields: Record<string, string[]> = {}) {
     super(message)
-    this.status = status
     this.name = 'ApiError'
+    this.status = status
+    this.fields = fields
   }
 }
 
-export function unwrap<T>(data: T | undefined, error: unknown, response: Response) {
-  if (error) {
-    const body = error as { detail?: unknown }
-    throw new ApiError(response.status, typeof body.detail === 'string' ? body.detail : `Сервер ответил ошибкой ${response.status}`)
+export function toApiError(response: Response, body: unknown): ApiError {
+  if (Array.isArray(body)) return new ApiError(response.status, body.map(String).join(' '))
+  if (body && typeof body === 'object') {
+    const { detail, ...rest } = body as Record<string, unknown>
+    const fields = Object.fromEntries(Object.entries(rest).map(([name, value]) => [name, [String(value)]]))
+    const message = typeof detail === 'string' ? detail : Object.values(fields).flat()[0] ?? 'Проверьте данные'
+    return new ApiError(response.status, message, fields)
   }
+  return new ApiError(response.status, `Сервер ответил ошибкой ${response.status}`)
+}
+
+export function unwrap<T>(data: T | undefined, error: unknown, response: Response): T {
+  if (error) throw toApiError(response, error)
   if (data === undefined) throw new Error('Сервер не вернул данные')
   return data
 }
+
+let onSessionExpired = () => {}
+export function setSessionExpiredHandler(handler: () => void) { onSessionExpired = handler }
+
+let refreshing: Promise<boolean> | null = null
+function refreshAccessToken(): Promise<boolean> {
+  refreshing ??= (async () => {
+    const refresh = tokens.refresh()
+    if (!refresh) return false
+    try {
+      const response = await fetch(new URL('/api/auth/token/refresh/', window.location.origin), {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refresh }),
+      })
+      if (!response.ok) return false
+      tokens.save(await response.json())
+      return true
+    } catch { return false }
+  })().finally(() => { refreshing = null })
+  return refreshing
+}
+
+const pending = new Map<string, Request>()
+const authMiddleware: Middleware = {
+  onRequest({ request, id }) {
+    const access = tokens.access()
+    if (access) request.headers.set('Authorization', `Bearer ${access}`)
+    pending.set(id, request.clone())
+    return request
+  },
+  async onResponse({ request, response, id }) {
+    const original = pending.get(id)
+    pending.delete(id)
+    if (response.status !== 401 || !original || request.url.includes('/api/auth/token/')) return response
+    if (!(await refreshAccessToken())) {
+      tokens.clear()
+      onSessionExpired()
+      original.headers.delete('Authorization')
+      return fetch(original)
+    }
+    original.headers.set('Authorization', `Bearer ${tokens.access()}`)
+    return fetch(original)
+  },
+}
+
+export const api = createClient<paths>({ baseUrl: window.location.origin, fetch: request => fetch(request) })
+api.use(authMiddleware)

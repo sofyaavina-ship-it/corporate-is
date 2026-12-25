@@ -13,4 +13,6 @@ htmlcov/
 media/
 staticfiles/
 nginx/certs/
+frontend/playwright-report/
+frontend/test-results/
 backups/

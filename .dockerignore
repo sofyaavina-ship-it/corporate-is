@@ -1,6 +1,10 @@
 .git
 .env
+.env.*
 .venv
 venv
+.ruff_cache
+.pytest_cache
+node_modules
 __pycache__
 *.pyc

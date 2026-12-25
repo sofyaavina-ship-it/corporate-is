@@ -7,20 +7,20 @@
 Для запуска нужен Docker с поддержкой Compose. В папке проекта выполнить
 
 ```powershell
-docker compose up -d --build web
+docker compose up -d --build
 docker compose exec web python manage.py migrate
 docker compose exec web python manage.py createsuperuser
 ```
 
-Административная панель доступна по адресу http://127.0.0.1:8002/admin/ .
+Административная панель доступна по адресу http://127.0.0.1:8000/admin/ .
 Если администратор уже создан, повторно создавать его не нужно.
 
 ## REST API
 
 Списки и создание объектов
 
-- http://127.0.0.1:8002/api/departments/
-- http://127.0.0.1:8002/api/employees/
+- http://127.0.0.1:8000/api/departments/
+- http://127.0.0.1:8000/api/employees/
 
 Для просмотра, изменения и удаления одного объекта добавить его ID к адресу, например `/api/employees/1/`.
 
@@ -28,12 +28,12 @@ docker compose exec web python manage.py createsuperuser
 
 ```powershell
 $body = @{name="Продажи"; description="Отдел продаж"} | ConvertTo-Json
-Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8002/api/departments/ -ContentType "application/json; charset=utf-8" -Body ([System.Text.Encoding]::UTF8.GetBytes($body))
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/departments/ -ContentType "application/json; charset=utf-8" -Body ([System.Text.Encoding]::UTF8.GetBytes($body))
 ```
 
 В ответе будет ID отдела. Его можно передать в поле `department` при создании сотрудника. Для частичного изменения используйте PATCH, для удаления — DELETE.
 
-Пример вывода проверки API находится в [docs/api-check.txt](docs/api-check.txt). Его можно получить повторно командой `python scripts/check_api.py` после установки зависимостей из `requirements.txt`. Проверка использует временную базу SQLite в памяти и не меняет данные PostgreSQL.
+Пример вывода проверки API находится в [docs/api-check.txt](docs/api-check.txt). Его можно получить повторно командой `python scripts/check_api.py` после установки зависимостей из `requirements/dev.txt`. Проверка использует временную базу SQLite в памяти и не меняет данные PostgreSQL.
 
 ## Идея мини-ИС
 
@@ -44,7 +44,7 @@ Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8002/api/departments/ -Cont
 
 Для списка сотрудников добавлено поле `department_name`. Без предварительной загрузки отдела сериализатор обращается к базе для каждого сотрудника. В выборке списка используется `select_related("department")`.
 
-При проверке на 10 сотрудниках из 10 отделов получено 11 SQL-запросов без `select_related` и 1 запрос с ним. Измерение выполнено на временной SQLite. Повторить его можно командой `python scripts/measure_employee_queries.py` после установки зависимостей. Скрипт также считает точные повторы и повторяющиеся шаблоны после замены чисел на `?`. Это отдельное измерение, его подсчёт может отличаться от показателей Debug Toolbar.
+При проверке на 10 сотрудниках из 10 отделов получено 11 SQL-запросов без `select_related` и 1 запрос с ним. Измерение выполнено на временной SQLite. Повторить его можно командой `python scripts/measure_employee_queries.py` после установки зависимостей из `requirements/dev.txt`. Скрипт также считает точные повторы и повторяющиеся шаблоны после замены чисел на `?`. Это отдельное измерение, его подсчёт может отличаться от показателей Debug Toolbar.
 
 Фактический вывод проверки сохранён в [docs/sql-query-check.txt](docs/sql-query-check.txt).
 
@@ -53,6 +53,65 @@ Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8002/api/departments/ -Cont
 При успешной выдаче списка сотрудников приложение записывает событие уровня INFO в консоль. При работе в Docker сообщения доступны через `docker compose logs web`. Тест `test_employee_list_logs_application_event` проверяет появление события.
 
 При создании, изменении и удалении сотрудника в журнал записываются тип действия и ID записи. Имя сотрудника в журнал не попадает. Уровень сообщений приложения задаётся переменной `LOG_LEVEL`, по умолчанию используется `INFO`. Проверка этих событий находится в `test_employee_changes_are_logged`.
+
+
+## Лабораторная №5: каталог интернет-магазина
+
+Каталог добавлен в существующий проект рядом с CRM. Он использует PostgreSQL, общую модель `accounts.User`, дерево категорий, карточки товаров со скидками, отзывы и REST API.
+
+### Запуск и демонстрационные данные
+
+```powershell
+docker compose up -d --build
+docker compose exec web python manage.py migrate
+docker compose exec web python manage.py seed_catalog --images
+```
+
+Повторный запуск команды обновляет те же записи и не добавляет дубликаты. Загруженные изображения и собранные статические файлы остаются локальными и не попадают в Git.
+
+### Возможности
+
+- витрина `/` с категориями, пагинацией, диапазоном цен, наличием, скидкой и сортировкой;
+- поиск PostgreSQL `websearch_to_tsquery` с русским словарём, `GeneratedField` типа `tsvector` и GIN-индексом;
+- подсказки при опечатках через `pg_trgm` и `TrigramWordSimilarity`;
+- регистрация покупателя по `/accounts/signup/`, вход и выход через POST;
+- отзывы с ограничением «один отзыв на товар от одного пользователя» и рейтингом только по опубликованным отзывам;
+- API категорий `/api/catalog/categories/`, списка товаров `/api/catalog/products/` и отзывов `/api/catalog/products/<slug>/reviews/`.
+
+Примеры поиска: `/?q=ноутбуки` находит товары «Ноутбук», а `/?q=наушнеки` показывает подсказки для четырёх моделей наушников. API каталога использует тот же `ProductFilter`, что и HTML-витрина.
+
+### Проверки ЛР5
+
+```powershell
+docker compose exec web python manage.py check
+docker compose exec web python manage.py makemigrations --check --dry-run
+docker compose exec web python manage.py test catalog --verbosity 1
+docker compose exec web python manage.py test --verbosity 1
+```
+
+На PostgreSQL выполнены 12 тестов каталога и 17 тестов всего проекта. В тесте витрины проверяется постоянное число из четырёх SQL-запросов, включая фильтр категории и наличия. Структура таблицы и индексы сохранены в [docs/lab5-schema.txt](docs/lab5-schema.txt).
+
+Pull Request ЛР5: [#10 — feature/catalog](https://github.com/sofyaavina-ship-it/corporate-is/pull/10). Он открыт поверх ветки ЛР4 `feature/docker-dev`, чтобы содержать только изменения каталога; после слияния PR #9 его можно retarget в `develop`.
+
+## Прод-подобный стенд (лабораторная №7)
+
+Dev-образ и production-образ собираются из одного многоэтапного `Dockerfile`. Для стенда подготовьте отдельные секреты и сертификат:
+
+```powershell
+Copy-Item .env.prod.example .env.prod
+New-Item -ItemType Directory -Force nginx\certs
+& 'C:\Program Files\Git\usr\bin\openssl.exe' req -x509 -nodes -newkey rsa:2048 -days 365 -keyout nginx\certs\localhost.key -out nginx\certs\localhost.crt -subj '/CN=localhost' -addext 'subjectAltName=DNS:localhost,IP:127.0.0.1'
+```
+
+Замените `SECRET_KEY` и `POSTGRES_PASSWORD` уникальными значениями для стенда. Создайте `nginx/certs/localhost.crt` и `localhost.key` для `localhost`, затем запустите:
+
+```powershell
+docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
+```
+
+Сервисы запускаются в порядке `db` → `migrate` → `web` → `nginx`; Mailpit стенда доступен на порту 8026. Стенд открывается по `https://localhost`, а HTTP перенаправляется на HTTPS. Браузер покажет предупреждение для самоподписанного локального сертификата. Проверка приложения и базы: `https://localhost/healthz/`.
+
+Не добавляйте `.env.prod`, `nginx/certs/` и `backups/` в Git. Версия стенда задаётся через `APP_VERSION` в `.env.prod` и записывается в ответ `/healthz/`.
 
 
 ## Настройки Django (лабораторная №3, часть 1)
@@ -141,3 +200,64 @@ python manage.py diffsettings
 Количество запросов на странице сократилось на 75%, время выполнения —
 примерно на 71,3%. Указано общее число SQL-запросов страницы,
 а не только запросов к таблице сотрудников.
+
+## Разработка в Docker
+
+Скопируйте `.env.example` в `.env`, задайте уникальные `SECRET_KEY` и `POSTGRES_PASSWORD`, затем выполните:
+
+```powershell
+Copy-Item .env.example .env
+docker compose up -d --build
+docker compose ps
+docker compose exec web python manage.py migrate
+docker compose exec web python manage.py test
+```
+
+Внутри Compose Django подключается к PostgreSQL по имени сервиса `db:5432`. `localhost` внутри контейнера `web` означает сам контейнер `web`, а не контейнер базы. Для локального подключения с компьютера используется опубликованный порт `POSTGRES_HOST_PORT`.
+
+Исходный код подключён через bind mount `.:/app`, а данные PostgreSQL хранятся в именованном томе `pgdata`. Команда `docker compose down` удаляет контейнеры и сеть, сохраняя базу; `docker compose down -v` также удаляет том и данные.
+
+## Корзина, заказы и тесты
+
+Корзина хранится в PostgreSQL. У гостя в сессии хранится только id корзины; при входе товары объединяются с корзиной пользователя. Заказ оформляется транзакционно: цены сохраняются в позициях заказа, остатки списываются через `F()`, переходы статусов записываются в журнал. Письма отправляются после commit и доступны в Mailpit по адресу `http://localhost:8025`.
+
+Создать группу менеджеров после миграций можно повторно запускаемой командой:
+
+```powershell
+docker compose exec web python manage.py setup_groups
+```
+
+Проверки выполняются с быстрым тестовым хешером паролей:
+
+```powershell
+docker compose exec web python manage.py check
+docker compose exec web python manage.py test --settings=config.settings.test
+docker compose exec web coverage run manage.py test --settings=config.settings.test
+docker compose exec web coverage report
+```
+
+Счётчик `PromoCode.used_count` увеличивается в транзакции оформления только после проверки действующего промокода и блокировки его строки. Поэтому неуспешная попытка заказа не расходует использование, а конкурентные заказы не превышают `max_uses`.
+
+API требует аутентификацию JWT или сессию. Каталог остаётся открытым, а API сотрудников требует Django-разрешения для соответствующей модели. Тесты ЛР6 проверяют изменение ответа анонимному пользователю с 403 на 401. Последний полный запуск: 38 тестов, OK; покрытие — 89%.
+
+Получить JWT-пару можно через `POST /api/auth/token/`; далее доступны `GET /api/cart/`, `POST /api/cart/items/`, `PATCH` и `DELETE /api/cart/items/<product_id>/`, `GET` и `POST /api/orders/`, а также `POST /api/orders/<id>/status/` для менеджера.
+
+### Git-flow
+
+- `main` хранит релизы.
+- `develop` — основная ветка разработки.
+- каждую задачу делайте в `feature/*`, созданной от `develop`, затем отправляйте Pull Request обратно в `develop`.
+- для `main` и `develop` включите защиту: изменения только через PR, без force-push. Для этой модели истории оставьте merge commits и отключите squash/rebase.
+
+### Проверки кода
+
+В PowerShell на хосте установите инструменты для разработки:
+
+```powershell
+py -3.13 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements/dev.txt
+pre-commit install
+```
+
+Затем выполните `ruff check .`, `pre-commit run --all-files` и проверьте `git diff`. Хуки форматируют код и проверяют YAML, большие файлы, приватные ключи и правила Ruff.

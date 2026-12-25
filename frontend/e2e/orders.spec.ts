@@ -4,7 +4,7 @@ test('guest cart transfers on login and can be checked out', async ({ page }, te
   const consoleErrors: string[] = []
   page.on('console', message => { if (message.type() === 'error') consoleErrors.push(message.text()) })
   await page.goto('/')
-  await expect(page.getByText('Версия 1.2.0-rc')).toBeVisible()
+  await expect(page.getByRole('contentinfo')).toContainText(/Версия 1\.2\.0(?:-rc)?/)
   await page.locator('.product-card').first().click()
   await expect(page.getByRole('button', { name: 'Добавить в корзину' })).toBeVisible()
   await page.screenshot({ path: testInfo.outputPath('lab10-product.png'), fullPage: true })

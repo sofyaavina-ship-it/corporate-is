@@ -4,7 +4,7 @@ from .models import Category, Product, Review
 
 
 class CategorySerializer(serializers.ModelSerializer):
-    parent = serializers.SlugRelatedField(slug_field="slug", read_only=True)
+    parent = serializers.SlugRelatedField(slug_field="slug", read_only=True, allow_null=True)
 
     class Meta:
         model = Category
@@ -25,6 +25,7 @@ class ProductSerializer(serializers.ModelSerializer):
             "sku",
             "category",
             "description",
+            "specifications",
             "price",
             "old_price",
             "discount_percent",
@@ -35,7 +36,7 @@ class ProductSerializer(serializers.ModelSerializer):
             "reviews_count",
         ]
 
-    def get_rating(self, product):
+    def get_rating(self, product) -> float | None:
         return round(product.rating, 1) if product.rating is not None else None
 
 
@@ -45,3 +46,12 @@ class ReviewSerializer(serializers.ModelSerializer):
     class Meta:
         model = Review
         fields = ["id", "author", "rating", "text", "created_at"]
+
+
+class ProductSuggestionSerializer(serializers.Serializer):
+    slug = serializers.SlugField()
+    name = serializers.CharField()
+
+
+class SuggestionsSerializer(serializers.Serializer):
+    suggestions = ProductSuggestionSerializer(many=True)

@@ -6,5 +6,6 @@ venv
 .ruff_cache
 .pytest_cache
 node_modules
+frontend/
 __pycache__
 *.pyc

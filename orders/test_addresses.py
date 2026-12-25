@@ -76,7 +76,9 @@ class DeliveryAddressTests(TestCase):
         self.assertEqual(form.initial["saved_address"], address.pk)
         self.assertTrue(form.is_valid(), form.errors)
         snapshot = form.cleaned_data["address"]
-        self.assertEqual(snapshot, "Новосибирск, Ленина, д. 10, кв. 5, Комментарий: Подъезд со двора")
+        self.assertEqual(
+            snapshot, "Новосибирск, Ленина, д. 10, кв. 5, Комментарий: Подъезд со двора"
+        )
         order = Order.objects.create(
             user=self.buyer,
             full_name=form.cleaned_data["full_name"],

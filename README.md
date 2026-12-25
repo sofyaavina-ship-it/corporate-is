@@ -269,3 +269,9 @@ pre-commit install
 ```
 
 Затем выполните `ruff check .`, `pre-commit run --all-files` и проверьте `git diff`. Хуки форматируют код и проверяют YAML, большие файлы, приватные ключи и правила Ruff.
+
+## Лабораторная №8: React-каталог
+
+Фронтенд каталога находится в `frontend/` и запускается вместе с Django через `docker compose up -d --build`. Страница доступна на http://localhost:5173, OpenAPI-схема — на http://localhost:8000/api/schema/, Swagger UI — на http://localhost:8000/api/docs/. Vite проксирует запросы `/api` и `/media` к Django.
+
+Типы API обновляются командой `npm run api:types` из `frontend/`, когда Django доступен на порту 8000. Проверки фронтенда: `npm run typecheck`, `npm run lint`, `npm test` и `npm run build` из `frontend/`. Тесты каталога используют Vitest, Testing Library и MSW.

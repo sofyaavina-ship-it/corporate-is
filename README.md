@@ -113,6 +113,31 @@ docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
 
 Не добавляйте `.env.prod`, `nginx/certs/` и `backups/` в Git. Версия стенда задаётся через `APP_VERSION` в `.env.prod` и записывается в ответ `/healthz/`.
 
+## React SPA: вход, корзина и заказы (лабораторная №9)
+
+Frontend запускается в dev через Vite на `http://localhost:5173`, API остаётся в Django. Схема OpenAPI доступна по `/api/schema/`, интерактивная документация — `/api/docs/`.
+
+- регистрация и JWT вход: `/api/auth/register/`, `/api/auth/token/`; профиль и роль: `/api/auth/me/`;
+- гостевая корзина хранится в localStorage с версией формата и переносится в серверную при входе;
+- личный кабинет `/orders` показывает заказы постранично, `/orders/<id>` — состав и историю;
+- менеджерский раздел `/manager/orders` показывает только разрешённые сервером переходы статусов; отмена требует комментарий;
+- на странице товара вошедший пользователь может поставить оценку и оставить один отзыв.
+
+Проверки ЛР9:
+
+```powershell
+docker compose exec web python manage.py check
+docker compose exec web python manage.py test --settings=config.settings.test
+docker compose exec web python manage.py spectacular --validate --fail-on-warn
+docker compose exec frontend npm run typecheck
+docker compose exec frontend npm run lint
+docker compose exec frontend npm test
+docker compose exec frontend npm run test:e2e
+docker compose exec frontend npm run build
+```
+
+Playwright e2e использует Chromium и проверяет перенос корзины, оформление заказа, действие менеджера и отказ покупателю в доступе к менеджерскому разделу.
+
 
 ## Настройки Django (лабораторная №3, часть 1)
 
@@ -246,6 +271,22 @@ API требует аутентификацию JWT или сессию. Кат�
 
 Авторизованный покупатель управляет сохранёнными адресами по адресу `/orders/addresses/`. Первый адрес автоматически становится основным; переключение основного защищено условным уникальным ограничением в PostgreSQL. При оформлении заказа форма предлагает основной адрес или другой адрес владельца. Заказ хранит текстовый снимок адреса, поэтому дальнейшее редактирование адресной книги не меняет историю заказа.
 
+## Лабораторная №10: production SPA и nginx
+
+Production Compose собирает фронтенд в `node:24-slim`, а затем копирует только собранный `dist` в `nginx:1.29-alpine`. Версия передаётся при сборке через `APP_VERSION`. В nginx настроены SPA fallback, прокси для `/api/`, `/admin/`, `/healthz/`, `/static/` и `/media/`, долгий кеш для хешированных `/assets/` и `no-cache` для `index.html`. Ответы SPA содержат CSP и защитные HTTP-заголовки.
+
+Страницы входа, регистрации, корзины, заказов и менеджера загружаются по требованию. Формы и Zod находятся в отдельных chunks; review form также загружается лениво. Для анализа размера сборки выполните `ANALYZE=1 npm run build` из `frontend/`; отчёт создаётся в `frontend/bundle-analysis.html` и не попадает в Git. Наведение на ссылки входа и оформления заказа предварительно загружает соответствующий chunk.
+
+Проверки фронтенда и HTTPS E2E запускаются из Node 24 контейнера. Production HTTPS доступен по адресу `https://localhost`.
+
+```powershell
+docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build --wait
+docker compose -f docker-compose.prod.yml --env-file .env.prod ps
+docker compose -f docker-compose.prod.yml --env-file .env.prod exec web python manage.py check
+```
+
+Для локального прогона фронтенд проверок в Node контейнере используйте `npm run typecheck`, `npm run lint`, `npm test` и `npm run build`; E2E команда — `npm run e2e`. Реальные снимки трёх HTTPS E2E сценариев сохранены в `outputs/lab10/`.
+
 ## Сравнение товаров
 
 В каталоге или карточке товара можно добавить его к сравнению. Список хранится в сессии и доступен гостям; сравниваются не более четырёх активных товаров из одной категории верхнего уровня. На странице `/compare/` показаны цена, скидка, рейтинг, наличие и характеристики из JSON-поля `specifications`. Значения, которые отличаются, подсвечиваются. Характеристики редактируются в карточке товара в Django Admin.
@@ -269,3 +310,9 @@ pre-commit install
 ```
 
 Затем выполните `ruff check .`, `pre-commit run --all-files` и проверьте `git diff`. Хуки форматируют код и проверяют YAML, большие файлы, приватные ключи и правила Ruff.
+
+## Лабораторная №8: React-каталог
+
+Фронтенд каталога находится в `frontend/` и запускается вместе с Django через `docker compose up -d --build`. Страница доступна на http://localhost:5173, OpenAPI-схема — на http://localhost:8000/api/schema/, Swagger UI — на http://localhost:8000/api/docs/. Vite проксирует запросы `/api` и `/media` к Django.
+
+Типы API обновляются командой `npm run api:types` из `frontend/`, когда Django доступен на порту 8000. Проверки фронтенда: `npm run typecheck`, `npm run lint`, `npm test` и `npm run build` из `frontend/`. Тесты каталога используют Vitest, Testing Library и MSW.

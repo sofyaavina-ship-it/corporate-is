@@ -1,10 +1,11 @@
+import tempfile
 from datetime import timedelta
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.core.management import call_command
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 from rest_framework.test import APITestCase
 
@@ -219,6 +220,121 @@ class OrderApiTests(APITestCase):
         self.assertEqual(Order.objects.get(pk=order_id).status, Order.Status.CONFIRMED)
         self.assertEqual(self.client.post(url, {"status": "new"}).status_code, 400)
 
+    def test_manager_cancellation_requires_comment(self):
+        order_id = self.buy(self.buyer)
+        self.client.force_authenticate(self.manager)
+        response = self.client.post(f"/api/orders/{order_id}/status/", {"status": "cancelled"})
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("comment", response.data)
+        response = self.client.post(
+            f"/api/orders/{order_id}/status/", {"status": "cancelled", "comment": "Нет товара"}
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["status"], "cancelled")
+
     def test_employee_api_requires_model_permissions(self):
         self.client.force_authenticate(self.buyer)
         self.assertEqual(self.client.get("/api/employees/").status_code, 403)
+
+
+class SpaApiTests(APITestCase):
+    @classmethod
+    def setUpTestData(cls):
+        category = Category.objects.create(name="Книги SPA", slug="spa-books")
+        cls.book = Product.objects.create(
+            category=category, name="Канбан", slug="spa-kanban", sku="SPA-1", price=990, stock=3
+        )
+        cls.hidden = Product.objects.create(
+            category=category,
+            name="Снят с продажи",
+            slug="spa-hidden",
+            sku="SPA-2",
+            price=100,
+            stock=5,
+            is_active=False,
+        )
+        cls.buyer = User.objects.create_user("spa-buyer", password="pass12345")
+        cls.manager = User.objects.create_user("spa-manager", password="pass12345", is_staff=True)
+        call_command("setup_groups", verbosity=0)
+        cls.manager.groups.add(Group.objects.get(name="Менеджеры магазина"))
+
+    def test_registration_password_validation_and_token_login(self):
+        weak = self.client.post(
+            "/api/auth/register/",
+            {"username": "spa-new", "email": "new@example.com", "password": "123"},
+        )
+        self.assertEqual(weak.status_code, 400)
+        self.assertIn("password", weak.data)
+        response = self.client.post(
+            "/api/auth/register/",
+            {"username": "spa-new", "email": "new@example.com", "password": "DjangoReact2026!"},
+        )
+        self.assertEqual(response.status_code, 201)
+        self.assertNotIn("password", response.data)
+        self.assertEqual(
+            self.client.post(
+                "/api/auth/token/", {"username": "spa-new", "password": "DjangoReact2026!"}
+            ).status_code,
+            200,
+        )
+
+    def test_me_reports_manager_permission(self):
+        self.client.force_authenticate(self.buyer)
+        self.assertFalse(self.client.get("/api/auth/me/").data["is_manager"])
+        self.client.force_authenticate(self.manager)
+        self.assertTrue(self.client.get("/api/auth/me/").data["is_manager"])
+
+    def test_merge_skips_inactive_products_and_caps_stock(self):
+        self.client.force_authenticate(self.buyer)
+        self.client.post("/api/cart/items/", {"product": self.book.pk, "quantity": 2})
+        response = self.client.post(
+            "/api/cart/merge/",
+            {
+                "items": [
+                    {"product": self.book.pk, "quantity": 2},
+                    {"product": self.hidden.pk, "quantity": 1},
+                ]
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.data["items"]), 1)
+        self.assertEqual(response.data["items"][0]["quantity"], 3)
+        self.assertEqual(response.data["items"][0]["slug"], self.book.slug)
+
+    def test_checkout_without_delivery_method_is_400(self):
+        self.client.force_authenticate(self.buyer)
+        self.client.post("/api/cart/items/", {"product": self.book.pk})
+        response = self.client.post(
+            "/api/orders/",
+            {"full_name": "Анна", "phone": "+7 913 000-00-00", "email": "a@example.com"},
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("delivery_method", response.data)
+
+    def test_allowed_transitions_are_derived_from_manager_permission(self):
+        self.client.force_authenticate(self.buyer)
+        self.client.post("/api/cart/items/", {"product": self.book.pk})
+        order = self.client.post(
+            "/api/orders/",
+            {
+                "full_name": "Анна",
+                "phone": "+7 913 000-00-00",
+                "email": "a@example.com",
+                "delivery_method": "pickup",
+            },
+        ).data
+        self.assertEqual(order["allowed_transitions"], [])
+        self.assertTrue(order["can_cancel"])
+        self.client.force_authenticate(self.manager)
+        detail = self.client.get(f"/api/orders/{order['id']}/").data
+        self.assertEqual(detail["allowed_transitions"], ["cancelled", "confirmed"])
+        self.assertFalse(detail["can_cancel"])
+
+
+class SchemaContractTests(SimpleTestCase):
+    def test_schema_has_no_warnings_or_errors(self):
+        with tempfile.NamedTemporaryFile(suffix=".yml") as schema:
+            call_command(
+                "spectacular", "--validate", "--fail-on-warn", "--file", schema.name, verbosity=0
+            )

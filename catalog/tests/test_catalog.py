@@ -7,6 +7,7 @@ from django.urls import reverse
 from rest_framework.test import APIClient
 
 from catalog.models import Category, Product, Review
+from catalog.services import ComparisonError, add_product_to_comparison, comparison_rows
 
 User = get_user_model()
 
@@ -90,6 +91,50 @@ class SearchAndFilterTests(CatalogTestCase):
         on_sale = self.client.get(url, {"on_sale": "true"}).context["products"]
         self.assertEqual(list(in_stock), [self.laptop])
         self.assertEqual(list(on_sale), [self.book])
+
+
+class ProductComparisonTests(CatalogTestCase):
+    def create_laptop(self, index):
+        return Product.objects.create(
+            category=self.laptops,
+            name=f"Ноутбук {index}",
+            slug=f"compare-{index}",
+            sku=f"CMP-{index}",
+            price=Decimal(1000 + index),
+            specifications={"Память": f"{index} ГБ", "Цвет": "Чёрный"},
+        )
+
+    def test_guest_can_compare_up_to_four_products(self):
+        products = [self.laptop, *(self.create_laptop(index) for index in range(2, 6))]
+        session = self.client.session
+        for product in products[:4]:
+            add_product_to_comparison(session, product)
+        with self.assertRaisesMessage(ComparisonError, "не больше четырёх"):
+            add_product_to_comparison(session, products[4])
+        self.assertEqual(len(session["comparison_product_ids"]), 4)
+
+    def test_products_from_different_top_level_categories_are_rejected(self):
+        session = self.client.session
+        add_product_to_comparison(session, self.laptop)
+        with self.assertRaisesMessage(ComparisonError, "одной категории верхнего уровня"):
+            add_product_to_comparison(session, self.book)
+
+    def test_comparison_marks_different_specifications(self):
+        self.laptop.specifications = {"Память": "8 ГБ", "Цвет": "Чёрный"}
+        self.laptop.save(update_fields=["specifications"])
+        other = self.create_laptop(2)
+        products = list(Product.objects.filter(pk__in=[self.laptop.pk, other.pk]).with_rating())
+        rows = {row["label"]: row for row in comparison_rows(products)}
+        self.assertTrue(rows["Память"]["differs"])
+        self.assertFalse(rows["Цвет"]["differs"])
+
+    def test_compare_page_is_available_to_guest(self):
+        session = self.client.session
+        add_product_to_comparison(session, self.laptop)
+        session.save()
+        response = self.client.get(reverse("catalog:compare"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Ноутбук Lenovo")
 
 
 class ReviewTests(CatalogTestCase):

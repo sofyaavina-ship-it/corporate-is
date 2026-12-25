@@ -17,5 +17,10 @@
       {% endif %}
       {% if not product.in_stock %}<div class="text-danger small">нет в наличии</div>{% endif %}
     </div>
+    <form method="post" action="{% url 'catalog:compare_add' product.pk %}" class="mt-2">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ request.get_full_path }}">
+      <button class="btn btn-sm btn-outline-secondary">Сравнить</button>
+    </form>
   </div>
 </div>

@@ -1,13 +1,21 @@
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.shortcuts import get_object_or_404, redirect
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views import View
-from django.views.generic import DetailView, ListView
+from django.views.generic import DetailView, ListView, TemplateView
 
 from .category_tree import category_data_for_request
 from .filters import ProductFilter
 from .forms import ReviewForm
 from .models import Product, Review
+from .services import (
+    ComparisonError,
+    add_product_to_comparison,
+    comparison_ids,
+    comparison_rows,
+    remove_product_from_comparison,
+)
 
 
 class ProductListView(ListView):
@@ -70,3 +78,43 @@ class ReviewCreateView(LoginRequiredMixin, View):
         else:
             messages.error(request, "Отзыв не сохранён: проверьте оценку и текст.")
         return redirect(product)
+
+
+class ComparisonView(TemplateView):
+    template_name = "catalog/comparison.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        ids = comparison_ids(self.request.session)
+        products = list(
+            Product.objects.active()
+            .filter(pk__in=ids)
+            .select_related("category")
+            .with_rating()
+            .order_by("pk")
+        )
+        context["products"] = products
+        context["rows"] = comparison_rows(products)
+        return context
+
+
+class AddComparisonView(View):
+    def post(self, request, pk):
+        product = get_object_or_404(Product.objects.select_related("category"), pk=pk)
+        try:
+            add_product_to_comparison(request.session, product)
+            messages.success(request, f"«{product.name}» добавлен к сравнению.")
+        except ComparisonError as error:
+            messages.error(request, str(error))
+        destination = request.POST.get("next", "")
+        if not url_has_allowed_host_and_scheme(
+            destination, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+        ):
+            destination = "catalog:compare"
+        return redirect(destination)
+
+
+class RemoveComparisonView(View):
+    def post(self, request, pk):
+        remove_product_from_comparison(request.session, pk)
+        return redirect("catalog:compare")

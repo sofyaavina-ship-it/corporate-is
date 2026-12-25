@@ -42,7 +42,7 @@ class OrderServiceTests(TestCase):
             "cart": self.create_cart(),
             "delivery_method": Order.Delivery.PICKUP,
             "full_name": "Покупатель",
-            "phone": "+79130000000",
+            "phone": "8 (913) 000-00-00",
             "email": "buyer@example.com",
         }
         values.update(overrides)
@@ -139,7 +139,7 @@ class OrderApiTests(APITestCase):
             "/api/orders/",
             {
                 "full_name": "Покупатель",
-                "phone": "+79130000000",
+                "phone": "8 (913) 000-00-00",
                 "email": "buyer@example.com",
                 "delivery_method": "pickup",
             },
@@ -165,7 +165,7 @@ class OrderApiTests(APITestCase):
             "/api/orders/",
             {
                 "full_name": "Покупатель",
-                "phone": "+79130000000",
+                "phone": "8 (913) 000-00-00",
                 "email": "buyer@example.com",
                 "delivery_method": "courier",
             },
@@ -175,7 +175,7 @@ class OrderApiTests(APITestCase):
             "/api/orders/",
             {
                 "full_name": "Покупатель",
-                "phone": "+79130000000",
+                "phone": "8 (913) 000-00-00",
                 "email": "buyer@example.com",
                 "delivery_method": "courier",
                 "address": "ул. Каменская, 56",
@@ -183,6 +183,22 @@ class OrderApiTests(APITestCase):
         )
         self.assertEqual(created.status_code, 201)
         self.assertEqual(created.data["total"], "2500.00")
+        self.assertEqual(created.data["phone"], "+79130000000")
+
+    def test_api_rejects_invalid_phone(self):
+        self.client.force_authenticate(self.buyer)
+        self.client.post("/api/cart/items/", {"product": self.product.pk, "quantity": 1})
+        response = self.client.post(
+            "/api/orders/",
+            {
+                "full_name": "Покупатель",
+                "phone": "123",
+                "email": "buyer@example.com",
+                "delivery_method": "pickup",
+            },
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("phone", response.data)
 
     def test_customers_see_only_their_own_orders(self):
         own_id = self.buy(self.buyer)

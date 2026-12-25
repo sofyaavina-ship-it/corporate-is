@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { z } from 'zod'
+import { z } from '../lib/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api, toApiError } from '../api/client'
 import { catalogKeys } from '../api/queries'

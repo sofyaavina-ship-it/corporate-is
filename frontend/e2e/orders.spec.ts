@@ -1,8 +1,13 @@
 import { expect, test } from '@playwright/test'
 
 test('guest cart transfers on login and can be checked out', async ({ page }, testInfo) => {
+  const consoleErrors: string[] = []
+  page.on('console', message => { if (message.type() === 'error') consoleErrors.push(message.text()) })
   await page.goto('/')
+  await expect(page.getByText('Версия 1.2.0-rc')).toBeVisible()
   await page.locator('.product-card').first().click()
+  await expect(page.getByRole('button', { name: 'Добавить в корзину' })).toBeVisible()
+  await page.screenshot({ path: testInfo.outputPath('lab10-product.png'), fullPage: true })
   await page.getByRole('button', { name: 'Добавить в корзину' }).click()
   await page.getByRole('link', { name: /Корзина/ }).click()
   await page.getByRole('link', { name: 'Оформить заказ' }).click()
@@ -11,12 +16,13 @@ test('guest cart transfers on login and can be checked out', async ({ page }, te
   await page.getByRole('button', { name: 'Войти' }).click()
   await expect(page).toHaveURL(/checkout/)
   await expect(page.getByRole('link', { name: /Корзина: 1 шт/ })).toBeVisible()
-  await page.screenshot({ path: testInfo.outputPath('lab9-checkout.png'), fullPage: true })
+  await page.screenshot({ path: testInfo.outputPath('lab10-checkout.png'), fullPage: true })
   await page.getByLabel('Получатель').fill('Тестовый покупатель')
   await page.getByLabel('Телефон').fill('+7 999 123-45-67')
   await page.getByLabel('Электронная почта').fill('buyer@example.com')
   await page.getByRole('button', { name: 'Подтвердить заказ' }).click()
   await expect(page.getByText('Заказ оформлен. Спасибо!')).toBeVisible()
+  expect(consoleErrors).toEqual([])
 })
 
 test('manager can confirm an order with a comment', async ({ page }, testInfo) => {
@@ -39,9 +45,11 @@ test('manager can confirm an order with a comment', async ({ page }, testInfo) =
   const firstAction = page.getByRole('button', { name: 'Подтвердить' }).first()
   await expect(firstAction).toBeVisible()
   await firstAction.click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.screenshot({ path: testInfo.outputPath('lab10-manager-dialog.png'), fullPage: true })
   await page.getByRole('dialog').getByRole('button', { name: 'Подтвердить' }).click()
   await expect(page.getByRole('cell', { name: 'Подтверждён' }).first()).toBeVisible()
-  await page.screenshot({ path: testInfo.outputPath('lab9-manager-orders.png'), fullPage: true })
+  await page.screenshot({ path: testInfo.outputPath('lab10-manager-orders.png'), fullPage: true })
 })
 
 test('buyer is denied access to manager orders', async ({ page }, testInfo) => {
@@ -50,5 +58,5 @@ test('buyer is denied access to manager orders', async ({ page }, testInfo) => {
   await page.getByLabel('Пароль').fill('buyer12345')
   await page.getByRole('button', { name: 'Войти' }).click()
   await expect(page.getByRole('heading', { name: 'Нет доступа' })).toBeVisible()
-  await page.screenshot({ path: testInfo.outputPath('lab9-buyer-denied.png'), fullPage: true })
+  await page.screenshot({ path: testInfo.outputPath('lab10-buyer-denied.png'), fullPage: true })
 })

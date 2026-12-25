@@ -1,4 +1,4 @@
-import { z } from 'zod'
+import { z } from '../lib/zod'
 
 export const checkoutSchema = z.object({
   full_name: z.string().min(2, 'Укажите получателя'),

@@ -1,10 +1,14 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
+import { visualizer } from 'rollup-plugin-visualizer'
 
 const apiTarget = process.env.VITE_PROXY_TARGET ?? 'http://127.0.0.1:8000'
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [
+    react(),
+    ...(process.env.ANALYZE === '1' ? [visualizer({ filename: 'bundle-analysis.html', template: 'treemap', gzipSize: true, brotliSize: true, open: false })] : []),
+  ],
   server: {
     proxy: {
       '/api': { target: apiTarget, changeOrigin: false },

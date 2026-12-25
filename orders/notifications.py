@@ -1,6 +1,5 @@
 import logging
 
-from django.conf import settings
 from django.core.mail import send_mail
 from django.template.loader import render_to_string
 
@@ -24,4 +23,8 @@ def send_order_placed(order_id):
 
 def send_status_changed(order_id):
     order = Order.objects.get(pk=order_id)
-    _send(order, "orders/email/status_changed.txt", f"Заказ №{order.pk}: {order.get_status_display().lower()}")
+    _send(
+        order,
+        "orders/email/status_changed.txt",
+        f"Заказ №{order.pk}: {order.get_status_display().lower()}",
+    )

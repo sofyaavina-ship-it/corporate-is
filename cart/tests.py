@@ -3,6 +3,7 @@ from decimal import Decimal
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
+from rest_framework.test import APITestCase
 
 from catalog.models import Category, Product
 
@@ -54,11 +55,47 @@ class CartTests(TestCase):
         session.save()
         self.client.post(reverse("login"), {"username": "buyer", "password": "password"})
         self.assertFalse(Cart.objects.filter(pk=cart.pk).exists())
-        self.assertEqual(Cart.objects.get(user=self.user).items.get(product=self.product).quantity, 2)
+        self.assertEqual(
+            Cart.objects.get(user=self.user).items.get(product=self.product).quantity, 2
+        )
 
     def test_product_detail_adds_to_cart(self):
         response = self.client.post(
-            reverse("cart:add", args=[self.product.pk]), {"quantity": 2, "next": self.product.get_absolute_url()}
+            reverse("cart:add", args=[self.product.pk]),
+            {"quantity": 2, "next": self.product.get_absolute_url()},
         )
         self.assertRedirects(response, self.product.get_absolute_url())
         self.assertEqual(CartItem.objects.get().quantity, 2)
+
+
+class CartApiTests(APITestCase):
+    @classmethod
+    def setUpTestData(cls):
+        category = Category.objects.create(name="Техника", slug="api-tech")
+        cls.product = Product.objects.create(
+            category=category,
+            name="Мышь",
+            slug="api-mouse",
+            sku="API-MOUSE",
+            price=Decimal("500.00"),
+            stock=3,
+        )
+        cls.user = User.objects.create_user("api-buyer", password="pass12345")
+
+    def test_anonymous_cart_requires_authentication(self):
+        self.assertEqual(self.client.get("/api/cart/").status_code, 401)
+
+    def test_authenticated_user_adds_and_updates_cart_item(self):
+        self.client.force_authenticate(self.user)
+        response = self.client.post("/api/cart/items/", {"product": self.product.pk, "quantity": 2})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["total"], "1000.00")
+        response = self.client.patch(f"/api/cart/items/{self.product.pk}/", {"quantity": 20})
+        self.assertEqual(response.data["count"], 3)
+
+    def test_cart_delete_removes_product(self):
+        self.client.force_authenticate(self.user)
+        self.client.post("/api/cart/items/", {"product": self.product.pk, "quantity": 1})
+        response = self.client.delete(f"/api/cart/items/{self.product.pk}/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["count"], 0)

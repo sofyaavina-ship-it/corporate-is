@@ -63,7 +63,9 @@ class Order(models.Model):
         related_name="orders",
         verbose_name="Покупатель",
     )
-    status = models.CharField("Статус", max_length=20, choices=Status.choices, default=Status.NEW, db_index=True)
+    status = models.CharField(
+        "Статус", max_length=20, choices=Status.choices, default=Status.NEW, db_index=True
+    )
     full_name = models.CharField("Получатель", max_length=200)
     phone = models.CharField("Телефон", max_length=20)
     email = models.EmailField("Email")
@@ -109,7 +111,9 @@ class Order(models.Model):
 
 class OrderItem(models.Model):
     order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name="items")
-    product = models.ForeignKey("catalog.Product", on_delete=models.PROTECT, related_name="order_items")
+    product = models.ForeignKey(
+        "catalog.Product", on_delete=models.PROTECT, related_name="order_items"
+    )
     product_name = models.CharField("Товар", max_length=200)
     price = models.DecimalField("Цена", max_digits=10, decimal_places=2)
     quantity = models.PositiveIntegerField("Количество")

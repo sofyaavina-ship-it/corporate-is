@@ -8,3 +8,11 @@ select = ["E", "F", "I", "B", "DJ"]
 
 [tool.ruff.lint.per-file-ignores]
 "config/settings/*.py" = ["F405"]
+
+[tool.coverage.run]
+source = ["."]
+omit = ["*/migrations/*", "*/tests/*", "config/*", "manage.py"]
+
+[tool.coverage.report]
+skip_covered = true
+show_missing = true

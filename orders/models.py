@@ -6,6 +6,45 @@ from django.urls import reverse
 from django.utils import timezone
 
 
+class DeliveryAddress(models.Model):
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="delivery_addresses",
+        verbose_name="Покупатель",
+    )
+    label = models.CharField("Название", max_length=80)
+    city = models.CharField("Город", max_length=100)
+    street = models.CharField("Улица", max_length=150)
+    house = models.CharField("Дом", max_length=30)
+    apartment = models.CharField("Квартира", max_length=30, blank=True)
+    courier_note = models.CharField("Комментарий курьеру", max_length=300, blank=True)
+    is_primary = models.BooleanField("Основной", default=False)
+
+    class Meta:
+        ordering = ["-is_primary", "label", "pk"]
+        verbose_name = "адрес доставки"
+        verbose_name_plural = "адреса доставки"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user"],
+                condition=Q(is_primary=True),
+                name="one_primary_delivery_address_per_user",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.label} — {self.city}, {self.street}, д. {self.house}"
+
+    def formatted_address(self):
+        parts = [self.city, self.street, f"д. {self.house}"]
+        if self.apartment:
+            parts.append(f"кв. {self.apartment}")
+        if self.courier_note:
+            parts.append(f"Комментарий: {self.courier_note}")
+        return ", ".join(parts)
+
+
 class PromoCode(models.Model):
     code = models.CharField("Код", max_length=30, unique=True)
     discount_percent = models.PositiveSmallIntegerField(

@@ -15,13 +15,27 @@ class CategoryAdmin(admin.ModelAdmin):
 
 @admin.register(Product)
 class ProductAdmin(admin.ModelAdmin):
-    list_display = ("name", "sku", "category", "price", "old_price", "stock", "is_active")
+    list_display = (
+        "name",
+        "sku",
+        "category",
+        "price",
+        "old_price",
+        "stock",
+        "is_active",
+    )
     list_editable = ("price", "stock", "is_active")
     list_filter = ("is_active", "category")
     list_select_related = ("category",)
     search_fields = ("name", "sku")
     prepopulated_fields = {"slug": ("name",)}
     readonly_fields = ("image_preview", "created_at", "updated_at")
+    fieldsets = (
+        (None, {"fields": ("category", "name", "slug", "sku", "description", "image")}),
+        ("Цена и остаток", {"fields": ("price", "old_price", "stock", "is_active")}),
+        ("Характеристики для сравнения", {"fields": ("specifications",)}),
+        ("Служебное", {"fields": ("image_preview", "created_at", "updated_at")}),
+    )
     autocomplete_fields = ("category",)
 
     @admin.display(description="Превью")

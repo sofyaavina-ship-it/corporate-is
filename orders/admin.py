@@ -1,7 +1,14 @@
 from django.contrib import admin, messages
 
-from .models import Order, OrderItem, OrderStatusLog, PromoCode
+from .models import DeliveryAddress, Order, OrderItem, OrderStatusLog, PromoCode
 from .services import OrderError, change_status
+
+
+@admin.register(DeliveryAddress)
+class DeliveryAddressAdmin(admin.ModelAdmin):
+    list_display = ("label", "user", "city", "street", "house", "is_primary")
+    list_filter = ("is_primary", "city")
+    search_fields = ("label", "user__username", "city", "street")
 
 
 class OrderItemInline(admin.TabularInline):

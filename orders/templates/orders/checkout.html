@@ -2,6 +2,7 @@
 {% block title %}Оформление заказа{% endblock %}
 {% block content %}
 <h1 class="h3">Оформление заказа</h1>
+<p><a href="{% url 'orders:address_list' %}">Адресная книга</a></p>
 <div class="row"><div class="col-lg-7">
 <form method="post" class="card card-body bg-white">{% csrf_token %}
   {{ form.as_p }}

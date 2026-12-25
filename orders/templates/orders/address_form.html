@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Адрес доставки{% endblock %}
+{% block content %}
+<h1 class="h3">{% if object %}Изменить адрес{% else %}Новый адрес{% endif %}</h1>
+<form method="post" class="card card-body bg-white col-lg-7">{% csrf_token %}
+  {{ form.as_p }}
+  <div class="d-flex gap-2"><button class="btn btn-primary">Сохранить</button><a class="btn btn-outline-secondary" href="{% url 'orders:address_list' %}">Отмена</a></div>
+</form>
+{% endblock %}

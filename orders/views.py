@@ -2,19 +2,26 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.shortcuts import get_object_or_404, redirect
+from django.urls import reverse_lazy
 from django.views.decorators.http import require_POST
-from django.views.generic import DetailView, FormView, ListView
+from django.views.generic import CreateView, DetailView, FormView, ListView, UpdateView
 
 from cart.services import get_cart
 
-from .forms import CheckoutForm
-from .models import Order
+from .address_services import delete_delivery_address, save_delivery_address, set_primary_address
+from .forms import CheckoutForm, DeliveryAddressForm
+from .models import DeliveryAddress, Order
 from .services import OrderError, cancel_by_customer, place_order
 
 
 class CheckoutView(LoginRequiredMixin, FormView):
     form_class = CheckoutForm
     template_name = "orders/checkout.html"
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs["user"] = self.request.user
+        return kwargs
 
     def dispatch(self, request, *args, **kwargs):
         if request.user.is_authenticated:
@@ -35,12 +42,67 @@ class CheckoutView(LoginRequiredMixin, FormView):
 
     def form_valid(self, form):
         try:
-            order = place_order(user=self.request.user, cart=self.cart, **form.cleaned_data)
+            data = form.cleaned_data.copy()
+            data.pop("saved_address", None)
+            order = place_order(user=self.request.user, cart=self.cart, **data)
         except OrderError as error:
             form.add_error(None, str(error))
             return self.form_invalid(form)
         messages.success(self.request, f"Заказ №{order.pk} оформлен. Письмо отправлено на почту.")
         return redirect(order)
+
+
+class AddressListView(LoginRequiredMixin, ListView):
+    template_name = "orders/address_list.html"
+    context_object_name = "addresses"
+
+    def get_queryset(self):
+        return DeliveryAddress.objects.filter(user=self.request.user)
+
+
+class AddressCreateView(LoginRequiredMixin, CreateView):
+    form_class = DeliveryAddressForm
+    template_name = "orders/address_form.html"
+    success_url = reverse_lazy("orders:address_list")
+
+    def form_valid(self, form):
+        form.instance.user = self.request.user
+        save_delivery_address(form.instance)
+        self.object = form.instance
+        messages.success(self.request, "Адрес сохранён.")
+        return redirect(self.get_success_url())
+
+
+class AddressUpdateView(LoginRequiredMixin, UpdateView):
+    form_class = DeliveryAddressForm
+    template_name = "orders/address_form.html"
+    success_url = reverse_lazy("orders:address_list")
+
+    def get_queryset(self):
+        return DeliveryAddress.objects.filter(user=self.request.user)
+
+    def form_valid(self, form):
+        save_delivery_address(form.instance)
+        self.object = form.instance
+        messages.success(self.request, "Адрес обновлён.")
+        return redirect(self.get_success_url())
+
+
+@login_required
+@require_POST
+def address_set_primary(request, pk):
+    address = get_object_or_404(DeliveryAddress, pk=pk, user=request.user)
+    set_primary_address(address)
+    return redirect("orders:address_list")
+
+
+@login_required
+@require_POST
+def address_delete(request, pk):
+    address = get_object_or_404(DeliveryAddress, pk=pk, user=request.user)
+    delete_delivery_address(address)
+    messages.success(request, "Адрес удалён.")
+    return redirect("orders:address_list")
 
 
 class OrderListView(LoginRequiredMixin, ListView):

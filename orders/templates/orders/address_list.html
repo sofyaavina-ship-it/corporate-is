@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Адресная книга{% endblock %}
+{% block content %}
+<h1 class="h3">Адресная книга</h1>
+<p><a class="btn btn-primary" href="{% url 'orders:address_create' %}">Добавить адрес</a></p>
+{% for address in addresses %}
+  <article class="card card-body mb-3">
+    <h2 class="h5">{{ address.label }} {% if address.is_primary %}<span class="badge text-bg-primary">Основной</span>{% endif %}</h2>
+    <p class="mb-2">{{ address.formatted_address }}</p>
+    <div class="d-flex gap-3">
+      <a href="{% url 'orders:address_edit' address.pk %}">Изменить</a>
+      {% if not address.is_primary %}
+        <form method="post" action="{% url 'orders:address_primary' address.pk %}">{% csrf_token %}<button class="btn btn-link p-0">Сделать основным</button></form>
+      {% endif %}
+      <form method="post" action="{% url 'orders:address_delete' address.pk %}">{% csrf_token %}<button class="btn btn-link text-danger p-0">Удалить</button></form>
+    </div>
+  </article>
+{% empty %}
+  <p>Сохранённых адресов пока нет.</p>
+{% endfor %}
+{% endblock %}

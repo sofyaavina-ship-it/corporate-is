@@ -26,6 +26,8 @@ INSTALLED_APPS = [
     "employees",
     "accounts",
     "catalog",
+    "cart",
+    "orders",
 ]
 
 MIDDLEWARE = [
@@ -51,6 +53,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "catalog.context_processors.categories",
+                "cart.context_processors.cart",
             ],
         },
     },
@@ -84,6 +87,13 @@ LOGOUT_REDIRECT_URL = "catalog:product_list"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
+# Django 5.2 in this project uses the EMAIL_* settings. The course handout's
+# MAILERS setting is available only in newer Django versions.
+EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+EMAIL_HOST = env("EMAIL_HOST", default="localhost")
+EMAIL_PORT = env.int("EMAIL_PORT", default=1025)
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="Магазин <shop@example.com>")
+
 # Application logs are written to stdout/stderr for container log collection.
 LOG_LEVEL = env("LOG_LEVEL", default="INFO")
 LOGGING = {
@@ -108,6 +118,11 @@ LOGGING = {
             "propagate": False,
         },
         "employees": {
+            "handlers": ["console"],
+            "level": LOG_LEVEL,
+            "propagate": False,
+        },
+        "orders": {
             "handlers": ["console"],
             "level": LOG_LEVEL,
             "propagate": False,

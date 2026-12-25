@@ -1,0 +1,7 @@
+Здравствуйте, {{ order.full_name }}!
+
+Заказ №{{ order.pk }} оформлен.
+Сумма: {{ order.total }} ₽
+
+{% for item in order.items.all %}{{ item.product_name }} × {{ item.quantity }} — {{ item.total }} ₽
+{% endfor %}

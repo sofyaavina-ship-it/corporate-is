@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Оформление заказа{% endblock %}
+{% block content %}
+<h1 class="h3">Оформление заказа</h1>
+<div class="row"><div class="col-lg-7">
+<form method="post" class="card card-body bg-white">{% csrf_token %}
+  {{ form.as_p }}
+  <button class="btn btn-success">Подтвердить заказ</button>
+</form></div><aside class="col-lg-5"><h2 class="h5">Ваш заказ</h2>
+{% for item in items %}<p>{{ item.product.name }} × {{ item.quantity }} — {{ item.total|floatformat:"2g" }} ₽</p>{% endfor %}
+</aside></div>
+{% endblock %}

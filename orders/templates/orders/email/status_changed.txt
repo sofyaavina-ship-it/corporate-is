@@ -1,0 +1,3 @@
+Здравствуйте, {{ order.full_name }}!
+
+Статус заказа №{{ order.pk }} изменён: {{ order.get_status_display }}.

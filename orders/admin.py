@@ -50,8 +50,15 @@ class OrderAdmin(admin.ModelAdmin):
     date_hierarchy = "created_at"
     inlines = [OrderItemInline, OrderStatusLogInline]
     readonly_fields = (
-        "user", "status", "promo_code", "subtotal", "discount", "delivery_cost", "total",
-        "created_at", "updated_at",
+        "user",
+        "status",
+        "promo_code",
+        "subtotal",
+        "discount",
+        "delivery_cost",
+        "total",
+        "created_at",
+        "updated_at",
     )
     actions = [
         _status_action(Order.Status.CONFIRMED, "Подтвердить"),
@@ -66,6 +73,14 @@ class OrderAdmin(admin.ModelAdmin):
 
 @admin.register(PromoCode)
 class PromoCodeAdmin(admin.ModelAdmin):
-    list_display = ("code", "discount_percent", "valid_from", "valid_until", "used_count", "max_uses", "is_active")
+    list_display = (
+        "code",
+        "discount_percent",
+        "valid_from",
+        "valid_until",
+        "used_count",
+        "max_uses",
+        "is_active",
+    )
     list_filter = ("is_active",)
     search_fields = ("code",)

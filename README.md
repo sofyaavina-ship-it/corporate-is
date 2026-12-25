@@ -212,9 +212,15 @@ docker compose exec web python manage.py setup_groups
 ```powershell
 docker compose exec web python manage.py check
 docker compose exec web python manage.py test --settings=config.settings.test
+docker compose exec web coverage run manage.py test --settings=config.settings.test
+docker compose exec web coverage report
 ```
 
 Счётчик `PromoCode.used_count` увеличивается в транзакции оформления только после проверки действующего промокода и блокировки его строки. Поэтому неуспешная попытка заказа не расходует использование, а конкурентные заказы не превышают `max_uses`.
+
+API требует аутентификацию JWT или сессию. Каталог остаётся открытым, а API сотрудников требует Django-разрешения для соответствующей модели. Тесты ЛР6 проверяют изменение ответа анонимному пользователю с 403 на 401. Последний полный запуск: 38 тестов, OK; покрытие — 89%.
+
+Получить JWT-пару можно через `POST /api/auth/token/`; далее доступны `GET /api/cart/`, `POST /api/cart/items/`, `PATCH` и `DELETE /api/cart/items/<product_id>/`, `GET` и `POST /api/orders/`, а также `POST /api/orders/<id>/status/` для менеджера.
 
 ### Git-flow
 

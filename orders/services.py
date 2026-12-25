@@ -87,7 +87,9 @@ def place_order(
         Product.objects.filter(pk=item.product_id).update(stock=F("stock") - item.quantity)
     if promo:
         PromoCode.objects.filter(pk=promo.pk).update(used_count=F("used_count") + 1)
-    OrderStatusLog.objects.create(order=order, to_status=order.status, changed_by=user, comment="Заказ оформлен")
+    OrderStatusLog.objects.create(
+        order=order, to_status=order.status, changed_by=user, comment="Заказ оформлен"
+    )
     cart.items.all().delete()
     transaction.on_commit(lambda: send_order_placed(order.pk))
     logger.info("Оформлен заказ №%s на сумму %s, покупатель %s", order.pk, order.total, user)

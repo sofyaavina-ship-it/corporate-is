@@ -2,8 +2,11 @@ from datetime import timedelta
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
+from django.core.management import call_command
 from django.test import TestCase
 from django.utils import timezone
+from rest_framework.test import APITestCase
 
 from cart.models import Cart, CartItem
 from catalog.models import Category, Product
@@ -109,3 +112,97 @@ class OrderServiceTests(TestCase):
         other = User.objects.create_user("other", password="password")
         with self.assertRaises(OrderError):
             cancel_by_customer(order, other)
+
+
+class OrderApiTests(APITestCase):
+    @classmethod
+    def setUpTestData(cls):
+        category = Category.objects.create(name="Книги", slug="api-books")
+        cls.product = Product.objects.create(
+            category=category,
+            name="Чистый код",
+            slug="api-clean-code",
+            sku="API-BOOK-1",
+            price=Decimal("1000.00"),
+            stock=8,
+        )
+        cls.buyer = User.objects.create_user("order-buyer", password="pass12345")
+        cls.other = User.objects.create_user("order-other", password="pass12345")
+        cls.manager = User.objects.create_user("order-manager", password="pass12345", is_staff=True)
+        call_command("setup_groups", verbosity=0)
+        cls.manager.groups.add(Group.objects.get(name="Менеджеры магазина"))
+
+    def buy(self, user=None):
+        self.client.force_authenticate(user or self.buyer)
+        self.client.post("/api/cart/items/", {"product": self.product.pk, "quantity": 1})
+        response = self.client.post(
+            "/api/orders/",
+            {
+                "full_name": "Покупатель",
+                "phone": "+79130000000",
+                "email": "buyer@example.com",
+                "delivery_method": "pickup",
+            },
+        )
+        self.assertEqual(response.status_code, 201, response.data)
+        return response.data["id"]
+
+    def test_anonymous_gets_401_and_catalog_stays_public(self):
+        self.assertEqual(self.client.get("/api/orders/").status_code, 401)
+        self.assertEqual(self.client.get("/api/catalog/products/").status_code, 200)
+
+    def test_jwt_token_adds_to_cart_and_checks_courier_address(self):
+        tokens = self.client.post(
+            "/api/auth/token/", {"username": "order-buyer", "password": "pass12345"}
+        ).data
+        self.assertIn("refresh", tokens)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {tokens['access']}")
+        cart = self.client.post(
+            "/api/cart/items/", {"product": self.product.pk, "quantity": 2}
+        ).data
+        self.assertEqual(cart["total"], "2000.00")
+        invalid = self.client.post(
+            "/api/orders/",
+            {
+                "full_name": "Покупатель",
+                "phone": "+79130000000",
+                "email": "buyer@example.com",
+                "delivery_method": "courier",
+            },
+        )
+        self.assertEqual(invalid.status_code, 400)
+        created = self.client.post(
+            "/api/orders/",
+            {
+                "full_name": "Покупатель",
+                "phone": "+79130000000",
+                "email": "buyer@example.com",
+                "delivery_method": "courier",
+                "address": "ул. Каменская, 56",
+            },
+        )
+        self.assertEqual(created.status_code, 201)
+        self.assertEqual(created.data["total"], "2500.00")
+
+    def test_customers_see_only_their_own_orders(self):
+        own_id = self.buy(self.buyer)
+        self.buy(self.other)
+        self.client.force_authenticate(self.buyer)
+        response = self.client.get("/api/orders/")
+        self.assertEqual([order["id"] for order in response.data["results"]], [own_id])
+
+    def test_only_manager_can_change_status_and_manager_sees_all(self):
+        order_id = self.buy(self.buyer)
+        url = f"/api/orders/{order_id}/status/"
+        self.client.force_authenticate(self.buyer)
+        self.assertEqual(self.client.post(url, {"status": "confirmed"}).status_code, 403)
+        self.client.force_authenticate(self.manager)
+        self.assertEqual(len(self.client.get("/api/orders/").data["results"]), 1)
+        response = self.client.post(url, {"status": "confirmed", "comment": "Позвонили"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(Order.objects.get(pk=order_id).status, Order.Status.CONFIRMED)
+        self.assertEqual(self.client.post(url, {"status": "new"}).status_code, 400)
+
+    def test_employee_api_requires_model_permissions(self):
+        self.client.force_authenticate(self.buyer)
+        self.assertEqual(self.client.get("/api/employees/").status_code, 403)

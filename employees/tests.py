@@ -1,3 +1,4 @@
+from django.contrib.auth import get_user_model
 from django.test import TestCase
 from rest_framework.test import APIClient
 
@@ -22,6 +23,8 @@ class DepartmentRelationTests(TestCase):
 class ApiTests(TestCase):
     def setUp(self):
         self.client = APIClient()
+        self.user = get_user_model().objects.create_superuser("api-admin", password="pass12345")
+        self.client.force_authenticate(self.user)
 
     def test_department_and_employee_crud(self):
         department = self.client.post(
@@ -62,6 +65,11 @@ class ApiTests(TestCase):
 
 
 class EmployeeQueryTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        user = get_user_model().objects.create_superuser("query-admin", password="pass12345")
+        self.client.force_authenticate(user)
+
     def test_employee_changes_are_logged(self):
         with self.assertLogs("employees.views", level="INFO") as captured:
             created = self.client.post(

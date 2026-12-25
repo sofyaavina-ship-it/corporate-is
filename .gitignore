@@ -4,6 +4,7 @@ __pycache__/
 *.py[cod]
 *.sqlite3
 .env
+.env.prod
 .pytest_cache/
 .ruff_cache/
 .coverage
@@ -11,3 +12,5 @@ htmlcov/
 
 media/
 staticfiles/
+nginx/certs/
+backups/

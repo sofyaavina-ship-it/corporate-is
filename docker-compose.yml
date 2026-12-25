@@ -21,7 +21,9 @@ services:
       retries: 12
 
   web:
-    build: .
+    build:
+      context: .
+      target: dev
     restart: unless-stopped
     volumes:
       - .:/app
